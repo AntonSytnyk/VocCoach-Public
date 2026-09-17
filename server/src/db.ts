@@ -89,7 +89,11 @@ export async function initDb() {
   const databaseUrl = process.env.DATABASE_URL;
 
   if (databaseUrl) {
-    const pool = new pg.Pool({ connectionString: databaseUrl });
+    const local = /localhost|127\.0\.0\.1/.test(databaseUrl);
+    const pool = new pg.Pool({
+      connectionString: databaseUrl,
+      ssl: local ? undefined : { rejectUnauthorized: false },
+    });
     queryImpl = (text, params) => pool.query(text, params);
     await migrate(queryImpl);
     return { engine: "postgresql" as const };

@@ -1,10 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import { initDb } from "./db.js";
 import { wordsRouter } from "./routes.js";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT) || 4000;
+const clientDist = path.join(__dirname, "..", "..", "client", "dist");
 
 app.use(cors());
 app.use(express.json());
@@ -15,12 +20,36 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/words", wordsRouter);
 
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api")) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(clientDist, "index.html"));
+  });
+}
+
 app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error);
   res.status(500).json({ error: "Internal server error" });
 });
 
-const db = await initDb();
-app.listen(port, () => {
-  console.log(`Vocabulary Coach API on http://localhost:${port} (${db.engine})`);
+async function initDbWithRetry(attempts = 10) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await initDb();
+    } catch (error) {
+      console.error(`Database init failed (${attempt}/${attempts})`, error);
+      if (attempt === attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    }
+  }
+  throw new Error("Database is not initialised");
+}
+
+const db = await initDbWithRetry();
+app.listen(port, "0.0.0.0", () => {
+  console.log(`Vocabulary Coach on http://0.0.0.0:${port} (${db.engine})`);
 });
