@@ -1,7 +1,11 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
-import type { CefrLevel, WordInput } from "../types";
+import { useT } from "../i18n";
+import { nativeLangMeta } from "../languages";
+import { useProfile } from "../profile";
+import { SpeakButton } from "../speak";
+import type { AiStatus, CefrLevel, WordInput } from "../types";
 
 const empty: WordInput = {
   word: "",
@@ -12,20 +16,35 @@ const empty: WordInput = {
   topic: "",
   source: "",
   notes: "",
+  ipa: "",
 };
 
 export default function WordForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { current } = useProfile();
+  const { t } = useT();
   const isEdit = Boolean(id);
-  const [form, setForm] = useState<WordInput>(empty);
+  const [form, setForm] = useState<WordInput>({
+    ...empty,
+    level: current?.level ?? "B2",
+  });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(isEdit);
+  const [enriching, setEnriching] = useState(false);
+  const [ai, setAi] = useState<AiStatus | null>(null);
+  const [aiNote, setAiNote] = useState("");
+  const enrichingRef = useRef(false);
+
+  useEffect(() => {
+    api.getAiStatus().then(setAi).catch(() => setAi(null));
+  }, [current?.id]);
 
   useEffect(() => {
     if (!id) {
-      setForm(empty);
+      setForm({ ...empty, level: current?.level ?? "B2" });
       setLoading(false);
+      setAiNote("");
       return;
     }
 
@@ -41,14 +60,58 @@ export default function WordForm() {
           topic: word.topic,
           source: word.source,
           notes: word.notes,
+          ipa: word.ipa || "",
         }),
       )
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, current?.id, current?.level]);
+
+  const native = nativeLangMeta(current?.nativeLang);
 
   function update<K extends keyof WordInput>(key: K, value: WordInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function addContext(force = true) {
+    const word = form.word.trim();
+    if (!word || enrichingRef.current) return;
+    if (
+      !force &&
+      (form.translation.trim() || form.definition.trim() || form.example.trim())
+    ) {
+      return;
+    }
+
+    setError("");
+    setAiNote("");
+    enrichingRef.current = true;
+    setEnriching(true);
+    try {
+      const context = await api.enrichWord({ word, level: form.level });
+      setForm((current) => ({
+        ...current,
+        word: current.word.trim() || context.word,
+        translation: force || !current.translation ? context.translation : current.translation,
+        definition: force || !current.definition ? context.definition : current.definition,
+        example: force || !current.example ? context.example : current.example,
+        level: context.level || current.level,
+        topic: force || !current.topic ? context.topic || current.topic : current.topic,
+        source: current.source || context.source,
+        notes: current.notes || context.notes,
+        ipa: force || !current.ipa ? context.ipa || current.ipa : current.ipa,
+      }));
+      setAiNote(
+        context.provider === "dictionary"
+          ? "Context added from a free dictionary."
+          : "Context added by AI.",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add context");
+    } finally {
+      enrichingRef.current = false;
+      setEnriching(false);
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -67,49 +130,92 @@ export default function WordForm() {
   }
 
   if (loading) {
-    return <p className="muted">Loading word…</p>;
+    return <p className="muted">{t("word.loading")}</p>;
   }
 
   return (
     <>
-      <div className="eyebrow">{isEdit ? "Edit vocabulary" : "Add vocabulary"}</div>
-      <h1>{isEdit ? "Edit word" : "Add a word"}</h1>
+      <div className="eyebrow">{isEdit ? t("word.editEyebrow") : t("word.addEyebrow")}</div>
+      <h1>{isEdit ? t("word.editTitle") : t("word.addTitle")}</h1>
+      {!isEdit ? (
+        <p className="muted">
+          <Link to="/from-text">{t("word.fromTextLink")}</Link>
+        </p>
+      ) : null}
       <div className="card">
         <form onSubmit={onSubmit}>
-          <label>Word *</label>
+          <label>{t("word.word")}</label>
+          <div className="word-ai-row">
+            <input
+              value={form.word}
+              onChange={(e) => update("word", e.target.value)}
+              onBlur={(event) => {
+                const next = event.relatedTarget;
+                if (next instanceof HTMLElement && next.closest("button")) return;
+                if (!isEdit) void addContext(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void addContext(true);
+                }
+              }}
+              required
+              placeholder={current?.courseCode === "pl" ? "e.g. zrównoważony" : "e.g. sustainable"}
+            />
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void addContext(true)}
+              disabled={enriching || !form.word.trim()}
+            >
+              {enriching ? t("word.adding") : t("word.addContext")}
+            </button>
+            <SpeakButton text={form.word} courseCode={current?.courseCode} />
+          </div>
+          <p className="muted small ai-hint">
+            {aiNote ||
+              ai?.label ||
+              `Type a word, then add a ${native.nativeName} translation, definition and example.`}
+          </p>
+
+          <label>{t("word.ipa")}</label>
           <input
-            value={form.word}
-            onChange={(e) => update("word", e.target.value)}
-            required
-            placeholder="e.g. sustainable"
+            value={form.ipa}
+            onChange={(e) => update("ipa", e.target.value)}
+            placeholder={current?.courseCode === "pl" ? "e.g. /zɾu.nɔˈva.ʐɔ.nɨ/" : "e.g. /səˈsteɪnəbl/"}
           />
 
-          <label>Translation</label>
+          <label>{t("word.translation", { lang: native.nativeName })}</label>
           <input
             value={form.translation}
             onChange={(e) => update("translation", e.target.value)}
-            placeholder="e.g. устойчивый"
+            placeholder={`e.g. ${native.example}`}
           />
 
-          <label>Definition</label>
+          <label>{t("word.definition")}</label>
           <textarea
             value={form.definition}
             onChange={(e) => update("definition", e.target.value)}
             rows={2}
-            placeholder="A clear English definition"
+            placeholder="A clear meaning in English"
           />
 
-          <label>Example sentence</label>
+          <label>{t("word.example")}</label>
           <textarea
             value={form.example}
             onChange={(e) => update("example", e.target.value)}
             rows={2}
-            placeholder="A natural example"
+            placeholder={
+              current?.courseCode === "pl"
+                ? "A natural Polish example"
+                : "A natural English example"
+            }
           />
 
           <div className="grid2">
             <div>
-              <label>Level</label>
+              <label>{t("word.level")}</label>
               <select
                 value={form.level}
                 onChange={(e) => update("level", e.target.value as CefrLevel)}
@@ -121,7 +227,7 @@ export default function WordForm() {
               </select>
             </div>
             <div>
-              <label>Topic</label>
+              <label>{t("word.topic")}</label>
               <input
                 value={form.topic}
                 onChange={(e) => update("topic", e.target.value)}
@@ -130,14 +236,14 @@ export default function WordForm() {
             </div>
           </div>
 
-          <label>Source</label>
+          <label>{t("word.source")}</label>
           <input
             value={form.source}
             onChange={(e) => update("source", e.target.value)}
             placeholder="Article, course, conversation..."
           />
 
-          <label>Notes</label>
+          <label>{t("word.notes")}</label>
           <textarea
             value={form.notes}
             onChange={(e) => update("notes", e.target.value)}
@@ -149,10 +255,10 @@ export default function WordForm() {
 
           <div className="form-actions">
             <button type="submit" className="primary">
-              Save word
+              {t("word.save")}
             </button>
             <Link className="button" to="/vocabulary">
-              Cancel
+              {t("word.cancel")}
             </Link>
           </div>
         </form>

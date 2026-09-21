@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { useT } from "../i18n";
+import { useProfile } from "../profile";
 import {
   answersMatch,
   buildSession,
@@ -9,6 +11,7 @@ import {
   type Exercise,
   type PracticeMode,
 } from "../practice/exercises";
+import { Pronounce, SpeakButton } from "../speak";
 import type { Rating } from "../types";
 
 const ratings: { value: Rating; label: string }[] = [
@@ -19,6 +22,8 @@ const ratings: { value: Rating; label: string }[] = [
 ];
 
 export default function Practice() {
+  const { t } = useT();
+  const { current, refresh } = useProfile();
   const [params, setParams] = useSearchParams();
   const modeParam = params.get("mode");
   const mode = isPracticeMode(modeParam) ? modeParam : null;
@@ -44,9 +49,9 @@ export default function Practice() {
     setSessionDone(false);
     resetCard();
 
-    Promise.all([api.getDueWords(), api.getWords()])
+    Promise.all([mode === "weak" ? api.getWeakWords() : api.getDueWords(), api.getWords()])
       .then(([due, library]) => {
-        setQueue(buildSession(mode, due, library));
+        setQueue(buildSession(mode === "weak" ? "mixed" : mode, due, library));
       })
       .catch((err: Error) => setError(err.message));
   }, [mode]);
@@ -75,7 +80,13 @@ export default function Practice() {
     const current = queue[0];
     setBusy(true);
     try {
-      const updated = await api.reviewWord(current.word.id, rating);
+      const updated = await api.reviewWord(current.word.id, rating, {
+        answer: current.type === "flashcard" ? "" : picked || draft,
+        correct: current.type === "flashcard" ? undefined : correct,
+        exerciseType: current.type,
+        prompt: current.prompt,
+      });
+      await refresh();
       const rest = queue.slice(1);
       const next =
         rating === "Again"
@@ -124,20 +135,24 @@ export default function Practice() {
     return (
       <div className="card empty">
         <h2>
-          {mode === "gap"
-            ? "No gap-fill sentences yet."
-            : mode === "translation"
-              ? "No translations or definitions to practise."
-              : "Your vocabulary is empty."}
+          {mode === "weak"
+            ? "No weak words right now."
+            : mode === "gap"
+              ? "No gap-fill sentences yet."
+              : mode === "translation"
+                ? "No translations or definitions to practise."
+                : "Your vocabulary is empty."}
         </h2>
         <p className="muted">
-          {mode === "gap"
-            ? "Add an example sentence that contains the target word."
-            : "Add a word first, then come back to practise."}
+          {mode === "weak"
+            ? "Wrong answers from practice will show up in Mistakes, then you can drill them here."
+            : mode === "gap"
+              ? "Add an example sentence that contains the target word."
+              : "Add a word first, then come back to practise."}
         </p>
         <div className="form-actions" style={{ justifyContent: "center" }}>
-          <Link className="button primary" to="/words/new">
-            Add a word
+          <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
+            {mode === "weak" ? "Back to mistakes" : "Add a word"}
           </Link>
           <button type="button" onClick={() => setParams({})}>
             Change exercise
@@ -148,15 +163,18 @@ export default function Practice() {
   }
 
   const exercise = queue[0];
-  const title = PRACTICE_MODES.find((item) => item.id === exercise.type)?.title ?? "Practice";
+  const title = t(`practice.${exercise.type}`);
 
   return (
     <>
       <div className="practice-toolbar">
         <button type="button" className="text-link" onClick={() => setParams({})}>
-          ← Exercises
+          {t("practice.exercises")}
         </button>
-        <span className="muted small">{queue.length} left</span>
+        <span className="muted small">
+          {t("practice.left", { n: queue.length })}
+          {current ? ` · 🔥 ${current.streak} · ${current.practiceToday}/${current.dailyGoal} today` : ""}
+        </span>
       </div>
       <ExerciseCard
         key={`${exercise.word.id}-${exercise.type}`}
@@ -182,16 +200,17 @@ export default function Practice() {
 }
 
 function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
+  const { t } = useT();
   return (
     <>
-      <div className="eyebrow">Retrieval practice</div>
-      <h1>How do you want to practise?</h1>
-      <p className="muted">Recall the word. Don’t just reread the list.</p>
+      <div className="eyebrow">{t("practice.eyebrow")}</div>
+      <h1>{t("practice.title")}</h1>
+      <p className="muted">{t("practice.hint")}</p>
       <div className="mode-grid">
         {PRACTICE_MODES.map((item) => (
           <button key={item.id} className="mode-card" type="button" onClick={() => onStart(item.id)}>
-            <strong>{item.title}</strong>
-            <span className="muted">{item.blurb}</span>
+            <strong>{t(`practice.${item.id}`)}</strong>
+            <span className="muted">{t(`practice.${item.id}Hint`)}</span>
           </button>
         ))}
       </div>
@@ -228,8 +247,15 @@ function ExerciseCard({
   onCheck: () => void;
   onRate: (rating: Rating) => void;
 }) {
+  const { t } = useT();
   const word = exercise.word;
   const showAnswer = exercise.type === "flashcard" ? revealed : checked;
+  const ratingLabels: Record<Rating, string> = {
+    Again: t("practice.again"),
+    Hard: t("practice.hard"),
+    Good: t("practice.good"),
+    Easy: t("practice.easy"),
+  };
 
   return (
     <div className="practice card">
@@ -240,10 +266,11 @@ function ExerciseCard({
       {exercise.type === "flashcard" ? (
         <>
           <div className="word">{word.word}</div>
+          <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
           <p className="muted">{exercise.promptLabel}</p>
           {!revealed ? (
             <button className="primary" onClick={onReveal}>
-              Reveal answer
+              {t("practice.reveal")}
             </button>
           ) : null}
         </>
@@ -293,20 +320,29 @@ function ExerciseCard({
         <>
           {exercise.type !== "flashcard" ? (
             <p className={correct ? "feedback ok" : "feedback bad"}>
-              {correct ? "Correct." : `The word is “${word.word}”.`}
+              {correct
+                ? t("practice.correct")
+                : `${picked || draft ? `You wrote “${picked || draft}”. ` : ""}The word is “${word.word}”.`}
             </p>
+          ) : null}
+          {exercise.type !== "flashcard" ? (
+            <>
+              <div className="word">{word.word}</div>
+              <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
+            </>
           ) : null}
           <div className="definition">{word.definition || "No definition yet."}</div>
           <p>
             <strong>Translation:</strong> {word.translation || "—"}
           </p>
           <p>
-            <em>{word.example || "No example yet."}</em>
+            <em>{word.example || "No example yet."}</em>{" "}
+            {word.example ? <SpeakButton text={word.example} courseCode={word.courseCode} label="Listen to example" /> : null}
           </p>
           <div className="options">
             {ratings.map((item) => (
               <button key={item.value} disabled={busy} onClick={() => onRate(item.value)}>
-                {item.label}
+                {ratingLabels[item.value]}
               </button>
             ))}
           </div>
@@ -329,6 +365,7 @@ function TypePrompt({
   onDraft: (value: string) => void;
   onCheck: () => void;
 }) {
+  const { t } = useT();
   function submit(event: FormEvent) {
     event.preventDefault();
     if (draft.trim()) onCheck();
@@ -354,7 +391,7 @@ function TypePrompt({
         />
         {!checked ? (
           <button className="primary" type="submit" disabled={!draft.trim()}>
-            Check
+            {t("practice.check")}
           </button>
         ) : null}
       </form>

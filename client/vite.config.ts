@@ -6,7 +6,16 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:4000",
+      "/api": {
+        target: "http://localhost:4000",
+        configure(proxy) {
+          proxy.on("proxyReq", (proxyReq, req) => {
+            const host = req.headers.host;
+            if (host) proxyReq.setHeader("x-forwarded-host", host);
+            proxyReq.setHeader("x-forwarded-proto", "http");
+          });
+        },
+      },
     },
   },
 });

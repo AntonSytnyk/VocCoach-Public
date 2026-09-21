@@ -1,20 +1,48 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth";
+import { useT } from "./i18n";
 import Layout from "./components/Layout";
+import Courses from "./views/Courses";
 import Dashboard from "./views/Dashboard";
+import FromText from "./views/FromText";
+import Login from "./views/Login";
+import Mistakes from "./views/Mistakes";
 import Practice from "./views/Practice";
+import Profiles from "./views/Profiles";
+import Register from "./views/Register";
 import Vocabulary from "./views/Vocabulary";
 import WordForm from "./views/WordForm";
+
+function RequireAuth() {
+  const { user, ready } = useAuth();
+  const { t } = useT();
+  if (!ready) {
+    return <p className="muted auth-loading">{t("auth.loading")}</p>;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return <Outlet />;
+}
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/vocabulary" element={<Vocabulary />} />
-        <Route path="/words/new" element={<WordForm />} />
-        <Route path="/words/:id" element={<WordForm />} />
-        <Route path="/practice" element={<Practice />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/courses" element={<Courses />} />
+          <Route path="/vocabulary" element={<Vocabulary />} />
+          <Route path="/words/new" element={<WordForm />} />
+          <Route path="/words/:id" element={<WordForm />} />
+          <Route path="/from-text" element={<FromText />} />
+          <Route path="/practice" element={<Practice />} />
+          <Route path="/mistakes" element={<Mistakes />} />
+          <Route path="/profiles" element={<Profiles />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
       </Route>
     </Routes>
   );

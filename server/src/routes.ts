@@ -1,6 +1,18 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
+import { requireAuth } from "./guard.js";
 import { query } from "./db.js";
+import { allowEnrich, aiStatus, enrichWord } from "./enrich.js";
+import { allowExtract, extractWords } from "./extract.js";
+import { parseNativeLang } from "./languages.js";
+import {
+  clearWordMistakes,
+  listMistakes,
+  listWeakWords,
+  recordMistake,
+  weakCount,
+} from "./mistakes.js";
 import { RATINGS, scheduleReview } from "./srs.js";
+import { recordPractice } from "./streak.js";
 import type { CefrLevel, Rating, Word, WordInput, WordStatus } from "./types.js";
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
@@ -20,6 +32,8 @@ type WordRow = {
   source: string;
   notes: string;
   status: WordStatus;
+  course_code: string;
+  ipa: string;
   due_at: string | Date;
   created_at: string | Date;
   updated_at: string | Date;
@@ -44,6 +58,8 @@ function mapWord(row: WordRow): Word {
     source: row.source,
     notes: row.notes,
     status: row.status,
+    courseCode: row.course_code || "en",
+    ipa: row.ipa || "",
     dueAt: toIso(row.due_at),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
@@ -58,16 +74,49 @@ function parseLevel(value: unknown): CefrLevel {
   return LEVELS.includes(value as CefrLevel) ? (value as CefrLevel) : "B2";
 }
 
-export const wordsRouter = Router();
+type Scope = { profileId: number; courseCode: string; nativeLang: string };
 
-wordsRouter.get("/", wrap(async (_req, res) => {
+async function requireScope(req: Request, res: Response): Promise<Scope | null> {
+  const id = Number(req.header("x-profile-id"));
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Profile is required" });
+    return null;
+  }
+
+  const found = await query<{ id: number; course_code: string; native_lang: string }>(
+    "SELECT id, course_code, native_lang FROM profiles WHERE id = $1 AND user_id = $2",
+    [id, req.userId],
+  );
+  if (!found.rows[0]) {
+    res.status(404).json({ error: "Profile not found" });
+    return null;
+  }
+
+  return {
+    profileId: found.rows[0].id,
+    courseCode: found.rows[0].course_code || "en",
+    nativeLang: parseNativeLang(found.rows[0].native_lang),
+  };
+}
+
+export const wordsRouter = Router();
+wordsRouter.use(requireAuth);
+
+wordsRouter.get("/", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
   const result = await query<WordRow>(
-    "SELECT * FROM words ORDER BY created_at DESC, id DESC",
+    "SELECT * FROM words WHERE profile_id = $1 AND course_code = $2 ORDER BY created_at DESC, id DESC",
+    [scope.profileId, scope.courseCode],
   );
   res.json(result.rows.map(mapWord));
 }));
 
-wordsRouter.get("/stats", wrap(async (_req, res) => {
+wordsRouter.get("/stats", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
   const result = await query<{
     total: string | number;
     due: string | number;
@@ -84,7 +133,8 @@ wordsRouter.get("/stats", wrap(async (_req, res) => {
       COUNT(*) FILTER (WHERE status = 'Familiar')::int AS familiar,
       COUNT(*) FILTER (WHERE status = 'New')::int AS new_words
     FROM words
-  `);
+    WHERE profile_id = $1 AND course_code = $2
+  `, [scope.profileId, scope.courseCode]);
   const row = result.rows[0];
   const total = Number(row?.total ?? 0);
   const mastered = Number(row?.mastered ?? 0);
@@ -96,23 +146,124 @@ wordsRouter.get("/stats", wrap(async (_req, res) => {
     familiar: Number(row?.familiar ?? 0),
     newWords: Number(row?.new_words ?? 0),
     masteryPercent: total ? Math.round((mastered / total) * 100) : 0,
+    weak: await weakCount(scope),
   });
 }));
 
-wordsRouter.get("/due", wrap(async (_req, res) => {
+wordsRouter.get("/ai", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+  res.json(aiStatus());
+}));
+
+wordsRouter.post("/enrich", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  if (!allowEnrich(scope.profileId)) {
+    res.status(429).json({ error: "Too many context requests. Try again in a minute." });
+    return;
+  }
+
+  const word = text(req.body?.word);
+  if (!word) {
+    res.status(400).json({ error: "Word is required" });
+    return;
+  }
+
+  try {
+    const result = await enrichWord({
+      word,
+      courseCode: scope.courseCode,
+      nativeLang: scope.nativeLang,
+      level: req.body?.level !== undefined ? parseLevel(req.body.level) : undefined,
+    });
+    res.json(result);
+  } catch (error) {
+    const status = Number((error as { status?: number }).status) || 502;
+    res.status(status).json({
+      error: error instanceof Error ? error.message : "Could not add context",
+    });
+  }
+}));
+
+wordsRouter.get("/mistakes", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+  res.json(await listMistakes(scope));
+}));
+
+wordsRouter.get("/weak", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+  res.json(await listWeakWords(scope));
+}));
+
+wordsRouter.post("/extract", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  if (!allowExtract(scope.profileId)) {
+    res.status(429).json({ error: "Too many extract requests. Try again in a minute." });
+    return;
+  }
+
+  const pasted = text(req.body?.text);
+  if (!pasted) {
+    res.status(400).json({ error: "Paste some text first" });
+    return;
+  }
+
+  const profile = await query<{ level: CefrLevel }>("SELECT level FROM profiles WHERE id = $1", [scope.profileId]);
+  const known = await query<{ word: string }>(
+    "SELECT word FROM words WHERE profile_id = $1 AND course_code = $2",
+    [scope.profileId, scope.courseCode],
+  );
+
+  try {
+    const result = await extractWords({
+      text: pasted,
+      courseCode: scope.courseCode,
+      nativeLang: scope.nativeLang,
+      level: profile.rows[0]?.level,
+      knownWords: known.rows.map((row) => row.word),
+    });
+    res.json(result);
+  } catch (error) {
+    const status = Number((error as { status?: number }).status) || 502;
+    res.status(status).json({
+      error: error instanceof Error ? error.message : "Could not extract words",
+    });
+  }
+}));
+
+wordsRouter.get("/due", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
   const due = await query<WordRow>(
-    "SELECT * FROM words WHERE due_at <= NOW() ORDER BY due_at ASC, id ASC",
+    "SELECT * FROM words WHERE profile_id = $1 AND course_code = $2 AND due_at <= NOW() ORDER BY due_at ASC, id ASC",
+    [scope.profileId, scope.courseCode],
   );
   if (due.rows.length) {
     res.json(due.rows.map(mapWord));
     return;
   }
-  const all = await query<WordRow>("SELECT * FROM words ORDER BY id ASC");
+  const all = await query<WordRow>(
+    "SELECT * FROM words WHERE profile_id = $1 AND course_code = $2 ORDER BY id ASC",
+    [scope.profileId, scope.courseCode],
+  );
   res.json(all.rows.map(mapWord));
 }));
 
 wordsRouter.get("/:id", wrap(async (req, res) => {
-  const result = await query<WordRow>("SELECT * FROM words WHERE id = $1", [req.params.id]);
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  const result = await query<WordRow>(
+    "SELECT * FROM words WHERE id = $1 AND profile_id = $2 AND course_code = $3",
+    [req.params.id, scope.profileId, scope.courseCode],
+  );
   const word = result.rows[0];
   if (!word) {
     res.status(404).json({ error: "Word not found" });
@@ -122,6 +273,9 @@ wordsRouter.get("/:id", wrap(async (req, res) => {
 }));
 
 wordsRouter.post("/", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
   const body = req.body as WordInput;
   const word = text(body.word);
   if (!word) {
@@ -130,8 +284,8 @@ wordsRouter.post("/", wrap(async (req, res) => {
   }
 
   const result = await query<WordRow>(
-    `INSERT INTO words (word, translation, definition, example, level, topic, source, notes, status, due_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'New', NOW())
+    `INSERT INTO words (word, translation, definition, example, level, topic, source, notes, ipa, status, due_at, profile_id, course_code)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'New', NOW(), $10, $11)
      RETURNING *`,
     [
       word,
@@ -142,13 +296,22 @@ wordsRouter.post("/", wrap(async (req, res) => {
       text(body.topic),
       text(body.source),
       text(body.notes),
+      text(body.ipa),
+      scope.profileId,
+      scope.courseCode,
     ],
   );
   res.status(201).json(mapWord(result.rows[0]));
 }));
 
 wordsRouter.patch("/:id", wrap(async (req, res) => {
-  const existing = await query<WordRow>("SELECT * FROM words WHERE id = $1", [req.params.id]);
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  const existing = await query<WordRow>(
+    "SELECT * FROM words WHERE id = $1 AND profile_id = $2 AND course_code = $3",
+    [req.params.id, scope.profileId, scope.courseCode],
+  );
   if (!existing.rows[0]) {
     res.status(404).json({ error: "Word not found" });
     return;
@@ -176,9 +339,10 @@ wordsRouter.patch("/:id", wrap(async (req, res) => {
       topic = $6,
       source = $7,
       notes = $8,
-      status = $9,
+      ipa = $9,
+      status = $10,
       updated_at = NOW()
-     WHERE id = $10
+     WHERE id = $11 AND profile_id = $12 AND course_code = $13
      RETURNING *`,
     [
       word,
@@ -189,21 +353,30 @@ wordsRouter.patch("/:id", wrap(async (req, res) => {
       body.topic !== undefined ? text(body.topic) : current.topic,
       body.source !== undefined ? text(body.source) : current.source,
       body.notes !== undefined ? text(body.notes) : current.notes,
+      body.ipa !== undefined ? text(body.ipa) : current.ipa || "",
       status,
       req.params.id,
+      scope.profileId,
+      scope.courseCode,
     ],
   );
   res.json(mapWord(result.rows[0]));
 }));
 
 wordsRouter.post("/:id/review", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
   const rating = req.body?.rating as Rating;
   if (!RATINGS.includes(rating)) {
     res.status(400).json({ error: "Rating must be Again, Hard, Good or Easy" });
     return;
   }
 
-  const existing = await query<WordRow>("SELECT * FROM words WHERE id = $1", [req.params.id]);
+  const existing = await query<WordRow>(
+    "SELECT * FROM words WHERE id = $1 AND profile_id = $2 AND course_code = $3",
+    [req.params.id, scope.profileId, scope.courseCode],
+  );
   if (!existing.rows[0]) {
     res.status(404).json({ error: "Word not found" });
     return;
@@ -212,17 +385,46 @@ wordsRouter.post("/:id/review", wrap(async (req, res) => {
   const { status, dueAt } = scheduleReview(rating);
   const result = await query<WordRow>(
     `UPDATE words SET status = $1, due_at = $2, updated_at = NOW()
-     WHERE id = $3
+     WHERE id = $3 AND profile_id = $4 AND course_code = $5
      RETURNING *`,
-    [status, dueAt.toISOString(), req.params.id],
+    [status, dueAt.toISOString(), req.params.id, scope.profileId, scope.courseCode],
   );
+  await recordMistake(scope, existing.rows[0], {
+    rating,
+    answer: req.body?.answer,
+    correct: req.body?.correct,
+    exerciseType: req.body?.exerciseType,
+    prompt: req.body?.prompt,
+  });
+  await recordPractice(scope.profileId);
   res.json(mapWord(result.rows[0]));
 }));
 
+wordsRouter.delete("/:id/mistakes", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+  const wordId = Number(req.params.id);
+  if (!Number.isInteger(wordId) || wordId <= 0) {
+    res.status(400).json({ error: "Word is required" });
+    return;
+  }
+  await clearWordMistakes(scope, wordId);
+  res.status(204).end();
+}));
+
 wordsRouter.delete("/:id", wrap(async (req, res) => {
-  const result = await query<WordRow>("DELETE FROM words WHERE id = $1 RETURNING *", [
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  await query("DELETE FROM mistakes WHERE word_id = $1 AND profile_id = $2 AND course_code = $3", [
     req.params.id,
+    scope.profileId,
+    scope.courseCode,
   ]);
+  const result = await query<WordRow>(
+    "DELETE FROM words WHERE id = $1 AND profile_id = $2 AND course_code = $3 RETURNING *",
+    [req.params.id, scope.profileId, scope.courseCode],
+  );
   if (!result.rows[0]) {
     res.status(404).json({ error: "Word not found" });
     return;

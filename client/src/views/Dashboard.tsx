@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useT } from "../i18n";
+import { nativeLangMeta } from "../languages";
+import { useProfile } from "../profile";
 import type { Stats } from "../types";
 
 export default function Dashboard() {
+  const { current } = useProfile();
+  const { t } = useT();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
 
@@ -12,59 +17,82 @@ export default function Dashboard() {
       .getStats()
       .then(setStats)
       .catch((err: Error) => setError(err.message));
-  }, []);
+  }, [current?.id, current?.courseCode]);
 
   if (error) {
     return <div className="card empty">{error}</div>;
   }
 
   if (!stats) {
-    return <p className="muted">Loading dashboard…</p>;
+    return <p className="muted">{t("dash.loading")}</p>;
   }
+
+  const native = nativeLangMeta(current?.nativeLang);
+  const goal = current?.dailyGoal || 10;
+  const today = current?.practiceToday ?? 0;
+  const goalPercent = Math.min(100, Math.round((today / goal) * 100));
+  const streak = current?.streak ?? 0;
 
   return (
     <>
-      <div className="eyebrow">Your learning space</div>
-      <h1>Build vocabulary you can actually use.</h1>
+      <div className="eyebrow">{t("dash.eyebrow")}</div>
+      <h1>{t("dash.title")}</h1>
       <p className="muted">
-        Learn, retrieve, practise and turn passive words into active vocabulary.
+        {current
+          ? t("dash.learning", {
+              course: current.courseName,
+              name: current.name,
+              level: current.level,
+              lang: native.nativeName,
+            })
+          : t("dash.title")}
       </p>
 
       <div className="grid">
         <div className="card">
-          <div className="stat">{stats.total}</div>
-          <div className="statlabel">Total words</div>
+          <div className="stat">{streak}</div>
+          <div className="statlabel">{t("dash.streak")}</div>
+        </div>
+        <div className="card">
+          <div className="stat">
+            {today}/{goal}
+          </div>
+          <div className="statlabel">{t("dash.today")}</div>
         </div>
         <div className="card">
           <div className="stat">{stats.due}</div>
-          <div className="statlabel">Ready to practise</div>
+          <div className="statlabel">{t("dash.due")}</div>
         </div>
         <div className="card">
-          <div className="stat">{stats.mastered}</div>
-          <div className="statlabel">Mastered</div>
-        </div>
-        <div className="card">
-          <div className="stat">{stats.masteryPercent}%</div>
-          <div className="statlabel">Mastery</div>
+          <div className="stat">{stats.weak ?? 0}</div>
+          <div className="statlabel">{t("dash.weak")}</div>
         </div>
       </div>
 
       <div className="grid2">
         <div className="card">
-          <h2>Progress</h2>
+          <h2>{streak ? t("dash.streakN", { n: streak }) : t("dash.startStreak")}</h2>
           <div className="progress">
-            <div style={{ width: `${stats.masteryPercent}%` }} />
+            <div style={{ width: `${goalPercent}%` }} />
           </div>
           <p className="muted small">
-            {stats.mastered} of {stats.total} words mastered.
+            {today >= goal ? t("dash.goalDone") : t("dash.goalLeft", { n: Math.max(0, goal - today) })}
           </p>
         </div>
         <div className="card">
-          <h2>Quick practice</h2>
-          <p className="muted">Review words that are due today.</p>
-          <Link className="button primary" to="/practice">
-            Start practice
-          </Link>
+          <h2>{t("dash.quick")}</h2>
+          <p className="muted">{t("dash.quickHint")}</p>
+          <div className="form-actions">
+            <Link className="button primary" to="/practice">
+              {t("dash.start")}
+            </Link>
+            <Link className="button" to="/from-text">
+              {t("dash.fromText")}
+            </Link>
+            <Link className="button" to="/mistakes">
+              {t("dash.errors")}
+            </Link>
+          </div>
         </div>
       </div>
     </>

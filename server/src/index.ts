@@ -4,20 +4,29 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import { initDb } from "./db.js";
+import { loadEnv } from "./env.js";
+import { authRouter } from "./auth.js";
+import { coursesRouter } from "./courses.js";
+import { profilesRouter } from "./profiles.js";
 import { wordsRouter } from "./routes.js";
+
+loadEnv();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT) || 4000;
 const clientDist = path.join(__dirname, "..", "..", "client", "dist");
 
-app.use(cors());
-app.use(express.json());
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
+app.use("/api/auth", authRouter);
+app.use("/api/profiles", profilesRouter);
+app.use("/api/courses", coursesRouter);
 app.use("/api/words", wordsRouter);
 
 if (fs.existsSync(clientDist)) {

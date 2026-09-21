@@ -1,7 +1,8 @@
 import type { Word } from "../types";
+import { courseLanguage } from "../courses";
 
 export type ExerciseType = "flashcard" | "choice" | "translation" | "gap";
-export type PracticeMode = ExerciseType | "mixed";
+export type PracticeMode = ExerciseType | "mixed" | "weak";
 
 export type Exercise = {
   word: Word;
@@ -13,35 +14,53 @@ export type Exercise = {
 
 export const PRACTICE_MODES: { id: PracticeMode; title: string; blurb: string }[] = [
   { id: "flashcard", title: "Flashcard", blurb: "See the word, recall the meaning, then reveal." },
-  { id: "choice", title: "Multiple choice", blurb: "Pick the English word that matches the definition." },
-  { id: "translation", title: "Translation", blurb: "Read the translation and type the English word." },
+  { id: "choice", title: "Multiple choice", blurb: "Pick the word that matches the definition." },
+  { id: "translation", title: "Translation", blurb: "Read the translation and type the word." },
   { id: "gap", title: "Gap fill", blurb: "Restore the missing word in a natural sentence." },
   { id: "mixed", title: "Mixed", blurb: "Rotate choice, translation, gap fill and flashcards." },
 ];
 
-const FALLBACK_DISTRACTORS = [
-  "resilient",
-  "pragmatic",
-  "ambiguous",
-  "tentative",
-  "feasible",
-  "scarce",
-  "inevitable",
-  "subtle",
-  "coherent",
-  "obsolete",
-  "compelling",
-  "straightforward",
-  "reluctant",
-  "overwhelmed",
-  "workload",
-  "delegation",
-];
+const FALLBACK_DISTRACTORS: Record<string, string[]> = {
+  en: [
+    "resilient",
+    "pragmatic",
+    "ambiguous",
+    "tentative",
+    "feasible",
+    "scarce",
+    "inevitable",
+    "subtle",
+    "coherent",
+    "obsolete",
+    "compelling",
+    "straightforward",
+    "reluctant",
+    "overwhelmed",
+    "workload",
+    "delegation",
+  ],
+  pl: [
+    "odpowiedzialność",
+    "niezależny",
+    "doświadczenie",
+    "możliwość",
+    "środowisko",
+    "wymagający",
+    "przyjazny",
+    "skuteczny",
+    "oczywisty",
+    "świadomy",
+    "przytłoczony",
+    "niechętny",
+    "obciążenie",
+    "delegowanie",
+  ],
+};
 
 const MIX_ORDER: ExerciseType[] = ["choice", "translation", "gap", "flashcard"];
 
 export function isPracticeMode(value: string | null): value is PracticeMode {
-  return PRACTICE_MODES.some((mode) => mode.id === value);
+  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak";
 }
 
 export function answersMatch(input: string, expected: string) {
@@ -97,7 +116,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       prompt,
       promptLabel: word.definition
         ? "Choose the word for this definition"
-        : "Choose the English word",
+        : `Choose the ${courseLanguage(word.courseCode)} word`,
       choices: shuffle([word.word, ...distractors(word, library)]),
     };
   }
@@ -110,7 +129,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       type,
       prompt,
       promptLabel: word.translation
-        ? "Type the English word"
+        ? `Type the ${courseLanguage(word.courseCode)} word`
         : "Type the word that matches this definition",
     };
   }
@@ -129,7 +148,7 @@ export function blankExample(example: string, word: string) {
   const source = example.trim();
   if (!source || !word.trim()) return null;
   const escaped = word.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`\\b${escaped}\\b`, "i");
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   if (!pattern.test(source)) return null;
   return source.replace(pattern, "_____");
 }
@@ -141,7 +160,9 @@ function distractors(word: Word, library: Word[], count = 3) {
       .filter((item) => normalize(item.word) !== answer)
       .map((item) => item.word),
   );
-  const extras = FALLBACK_DISTRACTORS.filter((item) => normalize(item) !== answer);
+  const extras = (FALLBACK_DISTRACTORS[word.courseCode] ?? FALLBACK_DISTRACTORS.en).filter(
+    (item) => normalize(item) !== answer,
+  );
   return uniqueKeepOrder([...fromLibrary, ...extras]).slice(0, count);
 }
 

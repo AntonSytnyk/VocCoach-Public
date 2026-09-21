@@ -13,6 +13,8 @@ export type Word = {
   source: string;
   notes: string;
   status: WordStatus;
+  courseCode: string;
+  ipa: string;
   dueAt: string;
   createdAt: string;
   updatedAt: string;
@@ -27,6 +29,7 @@ export type WordInput = {
   topic?: string;
   source?: string;
   notes?: string;
+  ipa?: string;
 };
 
 export type Stats = {
@@ -37,4 +40,5 @@ export type Stats = {
   familiar: number;
   newWords: number;
   masteryPercent: number;
+  weak: number;
 };

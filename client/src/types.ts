@@ -13,6 +13,8 @@ export type Word = {
   source: string;
   notes: string;
   status: WordStatus;
+  courseCode: string;
+  ipa: string;
   dueAt: string;
   createdAt: string;
   updatedAt: string;
@@ -27,6 +29,26 @@ export type WordInput = {
   topic: string;
   source: string;
   notes: string;
+  ipa: string;
+};
+
+export type WordContext = {
+  word: string;
+  translation: string;
+  definition: string;
+  example: string;
+  level: CefrLevel;
+  topic: string;
+  notes: string;
+  source: string;
+  provider: "groq" | "gemini" | "pollinations" | "dictionary";
+  ipa: string;
+};
+
+export type AiStatus = {
+  provider: "groq" | "gemini" | "pollinations" | "dictionary";
+  ready: boolean;
+  label: string;
 };
 
 export type Stats = {
@@ -37,4 +59,77 @@ export type Stats = {
   familiar: number;
   newWords: number;
   masteryPercent: number;
+  weak: number;
 };
+
+export type Profile = {
+  id: number;
+  name: string;
+  level: CefrLevel;
+  avatar: string;
+  courseCode: string;
+  courseName: string;
+  courseFlag: string;
+  nativeLang: string;
+  nativeLangName: string;
+  streak: number;
+  practiceToday: number;
+  dailyGoal: number;
+  wordCount: number;
+  createdAt: string;
+};
+
+export type Course = {
+  code: string;
+  name: string;
+  nativeName: string;
+  flag: string;
+  tagline: string;
+  enrolled: boolean;
+  current: boolean;
+  wordCount: number;
+  mastered: number;
+  masteryPercent: number;
+};
+
+export type MistakeAttempt = {
+  id: number;
+  givenAnswer: string;
+  expected: string;
+  exerciseType: "flashcard" | "choice" | "translation" | "gap";
+  prompt: string;
+  rating: string;
+  createdAt: string;
+};
+
+export type WeakWord = Word & {
+  missCount: number;
+  lastMissedAt: string;
+  attempts: MistakeAttempt[];
+};
+
+export type MistakeList = {
+  words: WeakWord[];
+  totalMistakes: number;
+  thisWeek: number;
+};
+
+export type ExtractedWord = {
+  word: string;
+  excerpt: string;
+  translation: string;
+  alreadyKnown: boolean;
+};
+
+export type ExtractResult = {
+  words: ExtractedWord[];
+  source: "ai" | "text";
+};
+
+export type AuthUser = {
+  id: number;
+  email: string;
+  name: string;
+  createdAt: string;
+};
+
