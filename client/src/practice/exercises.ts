@@ -74,7 +74,7 @@ export function answersMatch(input: string, expected: string) {
 export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): Exercise[] {
   return due
     .map((word, index) => {
-      if (mode === "mixed") {
+      if (mode === "mixed" || mode === "weak") {
         return firstAvailable(word, library, rotate(MIX_ORDER, index));
       }
       if (mode === "gap" || mode === "translation") {

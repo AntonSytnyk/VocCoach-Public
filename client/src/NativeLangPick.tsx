@@ -1,11 +1,11 @@
-import { NATIVE_LANGS } from "./languages";
+import { NATIVE_LANGS, type NativeLang } from "./languages";
 
 export function NativeLangPick({
   value,
   onChange,
 }: {
   value: string;
-  onChange: (code: string) => void;
+  onChange: (code: NativeLang) => void;
 }) {
   return (
     <div className="course-pick">

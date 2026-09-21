@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { GoogleButton } from "../GoogleButton";
 import { useT } from "../i18n";
-import { parseNativeLang } from "../languages";
+import { type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
 
 export default function Register() {
@@ -26,9 +26,9 @@ export default function Register() {
     return <Navigate to="/" replace />;
   }
 
-  function pickNative(code: string) {
+  function pickNative(code: NativeLang) {
     setNativeLang(code);
-    setUiLang(parseNativeLang(code));
+    setUiLang(code);
   }
 
   async function onSubmit(event: FormEvent) {
