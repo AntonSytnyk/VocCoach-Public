@@ -1,5 +1,5 @@
 import { nativeLangMeta, parseNativeLang, type NativeLang } from "./languages.js";
-import type { CefrLevel } from "./types.js";
+import { CEFR_LEVELS, type CefrLevel } from "./types.js";
 
 export type SuggestedWord = {
   word: string;
@@ -15,7 +15,7 @@ export type SuggestResult = {
   source: "ai" | "bank";
 };
 
-const LEVELS: CefrLevel[] = ["B1", "B2", "C1", "C2"];
+const LEVELS = CEFR_LEVELS;
 const TOPICS = ["work", "travel", "feelings", "everyday", "study", "news"] as const;
 const MAX_WORDS = 12;
 const hits = new Map<number, number[]>();
@@ -26,6 +26,38 @@ type RawCandidate = { word: string; translation: string; topic: string };
 
 const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
   en: {
+    A1: [
+      { word: "family", topic: "everyday" },
+      { word: "water", topic: "everyday" },
+      { word: "house", topic: "everyday" },
+      { word: "breakfast", topic: "everyday" },
+      { word: "friend", topic: "feelings" },
+      { word: "school", topic: "study" },
+      { word: "teacher", topic: "study" },
+      { word: "shop", topic: "everyday" },
+      { word: "bus", topic: "travel" },
+      { word: "hungry", topic: "feelings" },
+      { word: "tired", topic: "feelings" },
+      { word: "please", topic: "everyday" },
+      { word: "help", topic: "everyday" },
+      { word: "work", topic: "work" },
+    ],
+    A2: [
+      { word: "weekend", topic: "everyday" },
+      { word: "weather", topic: "everyday" },
+      { word: "ticket", topic: "travel" },
+      { word: "luggage", topic: "travel" },
+      { word: "airport", topic: "travel" },
+      { word: "healthy", topic: "everyday" },
+      { word: "expensive", topic: "everyday" },
+      { word: "password", topic: "everyday" },
+      { word: "neighbour", topic: "everyday" },
+      { word: "recipe", topic: "everyday" },
+      { word: "traffic", topic: "travel" },
+      { word: "interview", topic: "work" },
+      { word: "homework", topic: "study" },
+      { word: "appointment", topic: "everyday" },
+    ],
     B1: [
       { word: "notice", topic: "everyday" },
       { word: "delay", topic: "travel" },
@@ -92,6 +124,38 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
     ],
   },
   pl: {
+    A1: [
+      { word: "rodzina", topic: "everyday" },
+      { word: "woda", topic: "everyday" },
+      { word: "dom", topic: "everyday" },
+      { word: "śniadanie", topic: "everyday" },
+      { word: "przyjaciel", topic: "feelings" },
+      { word: "szkoła", topic: "study" },
+      { word: "nauczyciel", topic: "study" },
+      { word: "sklep", topic: "everyday" },
+      { word: "autobus", topic: "travel" },
+      { word: "głodny", topic: "feelings" },
+      { word: "zmęczony", topic: "feelings" },
+      { word: "proszę", topic: "everyday" },
+      { word: "pomoc", topic: "everyday" },
+      { word: "praca", topic: "work" },
+    ],
+    A2: [
+      { word: "weekend", topic: "everyday" },
+      { word: "pogoda", topic: "everyday" },
+      { word: "bilet", topic: "travel" },
+      { word: "bagaż", topic: "travel" },
+      { word: "lotnisko", topic: "travel" },
+      { word: "zdrowy", topic: "everyday" },
+      { word: "drogi", topic: "everyday" },
+      { word: "hasło", topic: "everyday" },
+      { word: "sąsiad", topic: "everyday" },
+      { word: "przepis", topic: "everyday" },
+      { word: "ruch", topic: "travel" },
+      { word: "rozmowa kwalifikacyjna", topic: "work" },
+      { word: "praca domowa", topic: "study" },
+      { word: "wizyta", topic: "everyday" },
+    ],
     B1: [
       { word: "zauważyć", topic: "everyday" },
       { word: "opóźnienie", topic: "travel" },

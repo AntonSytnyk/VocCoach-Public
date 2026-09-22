@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
 import { SpeakButton } from "../speak";
-import type { Word } from "../types";
+import { CEFR_LEVELS, type Word } from "../types";
 
 type VocabView = "cards" | "table";
 const VIEW_KEY = "vc_vocab_view";
@@ -74,10 +74,9 @@ export default function Vocabulary() {
         />
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">{t("vocab.allLevels")}</option>
-          <option>B1</option>
-          <option>B2</option>
-          <option>C1</option>
-          <option>C2</option>
+          {CEFR_LEVELS.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
         </select>
         <div className="view-toggle" role="group" aria-label={t("vocab.view")}>
           <button

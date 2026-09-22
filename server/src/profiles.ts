@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { requireAuth } from "./guard.js";
 import { enrollProfileInCourse } from "./courses.js";
 import { query } from "./db.js";
-import type { CefrLevel } from "./types.js";
+import { CEFR_LEVELS, type CefrLevel } from "./types.js";
 import { courseMeta, parseCourseCode } from "./vocab.js";
 import { nativeLangMeta, parseNativeLang } from "./languages.js";
 import { dateOnly, utcToday, utcYesterday } from "./streak.js";
@@ -40,7 +40,7 @@ type ProfileRow = {
   created_at: string | Date;
 };
 
-const LEVELS: CefrLevel[] = ["B1", "B2", "C1", "C2"];
+const LEVELS = CEFR_LEVELS;
 const AVATAR_MAX = 400_000;
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {

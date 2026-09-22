@@ -6,9 +6,8 @@ import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
-import type { CefrLevel, SuggestedWord, SuggestResult } from "../types";
+import { CEFR_LEVELS, type CefrLevel, type SuggestedWord, type SuggestResult } from "../types";
 
-const LEVELS: CefrLevel[] = ["B1", "B2", "C1", "C2"];
 const TOPICS = ["", "work", "travel", "feelings", "everyday", "study", "news"] as const;
 
 type RowStatus = "idle" | "adding" | "saved" | "error";
@@ -156,7 +155,7 @@ export default function Suggest() {
         <form onSubmit={(event) => void onSuggest(event)}>
           <label>{t("suggest.level")}</label>
           <div className="level-pick">
-            {LEVELS.map((item) => (
+            {CEFR_LEVELS.map((item) => (
               <button
                 key={item}
                 type="button"

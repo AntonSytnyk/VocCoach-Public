@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
-import type { AiStatus, CefrLevel, WordInput } from "../types";
+import { CEFR_LEVELS, type AiStatus, type CefrLevel, type WordInput } from "../types";
 
 const empty: WordInput = {
   word: "",
@@ -219,10 +219,9 @@ export default function WordForm() {
                 value={form.level}
                 onChange={(e) => update("level", e.target.value as CefrLevel)}
               >
-                <option>B1</option>
-                <option>B2</option>
-                <option>C1</option>
-                <option>C2</option>
+                {CEFR_LEVELS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
               </select>
             </div>
             <div>

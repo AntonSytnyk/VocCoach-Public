@@ -6,7 +6,7 @@ import { useT } from "../i18n";
 import { parseNativeLang, type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
 import { useProfile } from "../profile";
-import type { CefrLevel, Profile } from "../types";
+import { CEFR_LEVELS, type CefrLevel, type Profile } from "../types";
 
 const GOALS = [5, 10, 15, 20];
 
@@ -121,10 +121,9 @@ export default function Profiles() {
             <div>
               <label>{t("profiles.level")}</label>
               <select value={level} onChange={(event) => setLevel(event.target.value as CefrLevel)}>
-                <option>B1</option>
-                <option>B2</option>
-                <option>C1</option>
-                <option>C2</option>
+                {CEFR_LEVELS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -175,10 +174,9 @@ export default function Profiles() {
                         value={editLevel}
                         onChange={(event) => setEditLevel(event.target.value as CefrLevel)}
                       >
-                        <option>B1</option>
-                        <option>B2</option>
-                        <option>C1</option>
-                        <option>C2</option>
+                        {CEFR_LEVELS.map((item) => (
+                          <option key={item}>{item}</option>
+                        ))}
                       </select>
                     </div>
                   </div>

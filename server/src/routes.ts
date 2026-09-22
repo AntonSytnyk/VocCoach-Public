@@ -14,7 +14,7 @@ import {
 } from "./mistakes.js";
 import { RATINGS, scheduleReview } from "./srs.js";
 import { recordPractice } from "./streak.js";
-import type { CefrLevel, Rating, Word, WordInput, WordStatus } from "./types.js";
+import { CEFR_LEVELS, type CefrLevel, type Rating, type Word, type WordInput, type WordStatus } from "./types.js";
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -40,7 +40,7 @@ type WordRow = {
   updated_at: string | Date;
 };
 
-const LEVELS: CefrLevel[] = ["B1", "B2", "C1", "C2"];
+const LEVELS = CEFR_LEVELS;
 const STATUSES: WordStatus[] = ["New", "Learning", "Familiar", "Mastered"];
 
 function toIso(value: string | Date) {

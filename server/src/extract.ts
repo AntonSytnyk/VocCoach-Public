@@ -135,8 +135,8 @@ Return JSON only:
 Rules:
 - 6 to 12 items
 - every word/phrase MUST appear in the text with the same characters
-- skip names, numbers, function words and very basic A1 words
-- prefer ${level || "B2"}–C1 vocabulary the learner should study
+- skip names, numbers and function words
+- prefer vocabulary at CEFR ${level || "B2"}
 - keep excerpts short`;
 }
 

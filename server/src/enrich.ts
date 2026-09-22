@@ -1,5 +1,5 @@
 import { nativeLangMeta, parseNativeLang, type NativeLang } from "./languages.js";
-import type { CefrLevel } from "./types.js";
+import { CEFR_LEVELS, type CefrLevel } from "./types.js";
 
 export type Enrichment = {
   word: string;
@@ -14,7 +14,7 @@ export type Enrichment = {
   ipa: string;
 };
 
-const LEVELS: CefrLevel[] = ["B1", "B2", "C1", "C2"];
+const LEVELS = CEFR_LEVELS;
 const CACHE_MS = 10 * 60_000;
 const cache = new Map<string, { at: number; data: Enrichment }>();
 const hits = new Map<number, number[]>();
@@ -119,7 +119,7 @@ Return JSON only with:
   "translation": "short ${native.name} translation, e.g. ${native.example}",
   "definition": "one clear ${language} definition of the word${courseCode === "pl" ? ' (in Polish, e.g. \\"uczucie, gdy spraw jest zbyt dużo\\")' : ""}",
   "example": "one natural ${language} sentence that contains the exact word '${word}'",
-  "level": "B1, B2, C1 or C2",
+  "level": "A1, A2, B1, B2, C1 or C2",
   "topic": "one topic such as Work, Feelings, Travel",
   "notes": "optional short ${language} usage note, or empty string",
   "ipa": "IPA transcription of the ${language} word, e.g. /rɪˈzɪliənt/"
