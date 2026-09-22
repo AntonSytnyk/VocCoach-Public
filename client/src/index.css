@@ -47,6 +47,11 @@ header {
   flex-wrap: wrap;
 }
 
+.header-tools .button,
+.header-tools > button {
+  white-space: nowrap;
+}
+
 .auth-page {
   min-height: 100vh;
   display: flex;

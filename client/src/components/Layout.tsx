@@ -71,7 +71,12 @@ export default function Layout() {
               </select>
             </label>
           ) : null}
-          <NavLink to="/profiles">{t("nav.profiles")}</NavLink>
+          <NavLink
+            to="/profiles"
+            className={({ isActive }) => (isActive ? "button primary" : "button")}
+          >
+            {t("nav.profiles")}
+          </NavLink>
           {user ? (
             <button type="button" onClick={() => void logout()}>
               {t("nav.logout")}
