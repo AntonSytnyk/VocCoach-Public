@@ -15,6 +15,7 @@ export default function Layout() {
     { to: "/vocabulary", label: t("nav.vocab") },
     { to: "/words/new", label: t("nav.add") },
     { to: "/from-text", label: t("nav.fromText") },
+    { to: "/suggest", label: t("nav.suggest") },
     { to: "/practice", label: t("nav.practice") },
     { to: "/mistakes", label: t("nav.mistakes") },
   ];

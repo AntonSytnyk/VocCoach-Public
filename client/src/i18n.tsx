@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { parseNativeLang, type NativeLang } from "./languages";
+import { detectBrowserLang, parseNativeLang, type NativeLang } from "./languages";
 import { useProfile } from "./profile";
 
-const STORAGE_KEY = "vc_ui_lang";
+const STORAGE_KEY = "vc_ui_lang_v2";
 
 type Vars = Record<string, string | number>;
 
@@ -11,6 +11,7 @@ const EN: Record<string, string> = {
   "nav.vocab": "My Vocabulary",
   "nav.add": "＋ Add word",
   "nav.fromText": "From text",
+  "nav.suggest": "Suggest",
   "nav.practice": "Practice",
   "nav.mistakes": "Mistakes",
   "nav.profiles": "Profiles",
@@ -49,6 +50,8 @@ const EN: Record<string, string> = {
   "auth.passwordsMismatch": "Passwords do not match",
   "auth.useGoogle": "This account uses Google. Continue with Google.",
   "auth.googleOff": "Google sign-in is not configured on this server yet.",
+  "auth.showPassword": "Show password",
+  "auth.hidePassword": "Hide password",
   "dash.eyebrow": "Your learning space",
   "dash.title": "Build vocabulary you can actually use.",
   "dash.learning": "Learning {course} as {name} · {level} · translations in {lang}",
@@ -64,6 +67,7 @@ const EN: Record<string, string> = {
   "dash.quickHint": "Review words that are due today. Each rating counts toward your streak.",
   "dash.start": "Start practice",
   "dash.fromText": "From text",
+  "dash.suggest": "Suggest words",
   "dash.errors": "Error review",
   "dash.loading": "Loading dashboard…",
   "vocab.eyebrow": "Library",
@@ -72,6 +76,7 @@ const EN: Record<string, string> = {
   "vocab.allLevels": "All levels",
   "vocab.add": "＋ Add word",
   "vocab.fromText": "From text",
+  "vocab.suggest": "Suggest",
   "vocab.empty": "No words found.",
   "vocab.delete": "Delete",
   "vocab.confirmDelete": "Delete this word?",
@@ -92,13 +97,18 @@ const EN: Record<string, string> = {
   "word.editTitle": "Edit word",
   "word.addTitle": "Add a word",
   "word.fromTextLink": "Or pull several words from a paragraph.",
+  "word.suggestLink": "Or pick words for my level.",
   "word.word": "Word *",
   "word.addContext": "Add context",
   "word.adding": "Adding…",
   "word.ipa": "Pronunciation (IPA)",
   "word.translation": "Translation ({lang})",
-  "word.definition": "Definition",
+  "word.definition": "Definition ({lang})",
+  "word.definitionHint": "A clear meaning in {lang}",
   "word.example": "Example sentence",
+  "word.exampleHint": "A natural {lang} example",
+  "courseLang.en": "English",
+  "courseLang.pl": "Polish",
   "word.level": "Level",
   "word.topic": "Topic",
   "word.source": "Source",
@@ -137,6 +147,31 @@ const EN: Record<string, string> = {
   "from.find": "Find words",
   "from.sample": "Try a sample",
   "from.addSelected": "Add selected ({n})",
+  "suggest.eyebrow": "Word picker",
+  "suggest.title": "Pick words for my level",
+  "suggest.hint": "We'll suggest {language} words at {level}, with {lang} translations, skipping ones already in this deck.",
+  "suggest.level": "Level",
+  "suggest.topic": "Topic",
+  "suggest.anyTopic": "Any topic",
+  "suggest.go": "Suggest words",
+  "suggest.again": "Suggest more",
+  "suggest.empty": "No new words at this level. Try another topic.",
+  "suggest.sourceAi": "Suggested for {level}.",
+  "suggest.sourceBank": "From the built-in {level} list.",
+  "suggest.selected": "{n} selected.",
+  "suggest.already": "Already in your deck",
+  "suggest.add": "Add with context",
+  "suggest.adding": "Adding with context…",
+  "suggest.added": "Added to your deck",
+  "suggest.addError": "Could not add word",
+  "suggest.fresh": "Not in your deck yet",
+  "suggest.manual": "Want to tweak a card first?",
+  "suggest.topics.work": "Work",
+  "suggest.topics.travel": "Travel",
+  "suggest.topics.feelings": "Feelings",
+  "suggest.topics.everyday": "Everyday",
+  "suggest.topics.study": "Study",
+  "suggest.topics.news": "News",
   "courses.eyebrow": "Languages",
   "courses.title": "I want to learn…",
   "courses.yours": "Your courses",
@@ -152,6 +187,12 @@ const EN: Record<string, string> = {
   "profiles.name": "Name *",
   "profiles.create": "Create profile",
   "profiles.current": "current",
+  "profiles.level": "Level",
+  "profiles.goal": "Daily goal",
+  "profiles.course": "Course",
+  "profiles.photo": "Photo",
+  "profiles.words": "Words",
+  "profiles.goalN": "{n} / day",
 };
 
 const RU: Record<string, string> = {
@@ -159,6 +200,7 @@ const RU: Record<string, string> = {
   "nav.vocab": "Словарь",
   "nav.add": "＋ Слово",
   "nav.fromText": "Из текста",
+  "nav.suggest": "Подбор",
   "nav.practice": "Практика",
   "nav.mistakes": "Ошибки",
   "nav.profiles": "Профили",
@@ -197,6 +239,8 @@ const RU: Record<string, string> = {
   "auth.passwordsMismatch": "Пароли не совпадают",
   "auth.useGoogle": "Этот аккаунт через Google. Нажмите «Продолжить с Google».",
   "auth.googleOff": "Вход через Google ещё не настроен на сервере.",
+  "auth.showPassword": "Показать пароль",
+  "auth.hidePassword": "Скрыть пароль",
   "dash.eyebrow": "Ваше пространство",
   "dash.title": "Словарь, которым реально пользуешься.",
   "dash.learning": "{course} · {name} · {level} · переводы на {lang}",
@@ -212,6 +256,7 @@ const RU: Record<string, string> = {
   "dash.quickHint": "Повтори слова на сегодня. Каждая оценка копится в стрик.",
   "dash.start": "Начать практику",
   "dash.fromText": "Из текста",
+  "dash.suggest": "Подбери слова",
   "dash.errors": "Разбор ошибок",
   "dash.loading": "Загрузка…",
   "vocab.eyebrow": "Библиотека",
@@ -220,6 +265,7 @@ const RU: Record<string, string> = {
   "vocab.allLevels": "Все уровни",
   "vocab.add": "＋ Слово",
   "vocab.fromText": "Из текста",
+  "vocab.suggest": "Подбор",
   "vocab.empty": "Слов не найдено.",
   "vocab.delete": "Удалить",
   "vocab.confirmDelete": "Удалить это слово?",
@@ -240,13 +286,18 @@ const RU: Record<string, string> = {
   "word.editTitle": "Изменить слово",
   "word.addTitle": "Добавить слово",
   "word.fromTextLink": "Или вытащи несколько слов из абзаца.",
+  "word.suggestLink": "Или подбери слова под мой уровень.",
   "word.word": "Слово *",
   "word.addContext": "Добавить контекст",
   "word.adding": "Добавляем…",
   "word.ipa": "Произношение (IPA)",
   "word.translation": "Перевод ({lang})",
-  "word.definition": "Определение",
+  "word.definition": "Определение ({lang})",
+  "word.definitionHint": "Понятное определение на {lang}",
   "word.example": "Пример",
+  "word.exampleHint": "Естественный пример на {lang}",
+  "courseLang.en": "английском",
+  "courseLang.pl": "польском",
   "word.level": "Уровень",
   "word.topic": "Тема",
   "word.source": "Источник",
@@ -285,6 +336,31 @@ const RU: Record<string, string> = {
   "from.find": "Найти слова",
   "from.sample": "Пример текста",
   "from.addSelected": "Добавить выбранные ({n})",
+  "suggest.eyebrow": "Подбор слов",
+  "suggest.title": "Подбери слова моего уровня",
+  "suggest.hint": "Предложим слова на {language} уровня {level}, с переводом на {lang}. Уже известные пропустим.",
+  "suggest.level": "Уровень",
+  "suggest.topic": "Тема",
+  "suggest.anyTopic": "Любая тема",
+  "suggest.go": "Подобрать слова",
+  "suggest.again": "Ещё подбор",
+  "suggest.empty": "Новых слов этого уровня нет. Попробуй другую тему.",
+  "suggest.sourceAi": "Подобрано для {level}.",
+  "suggest.sourceBank": "Из встроенного списка {level}.",
+  "suggest.selected": "Выбрано {n}.",
+  "suggest.already": "Уже в словаре",
+  "suggest.add": "Добавить с контекстом",
+  "suggest.adding": "Добавляем с контекстом…",
+  "suggest.added": "Добавлено в словарь",
+  "suggest.addError": "Не удалось добавить слово",
+  "suggest.fresh": "Ещё нет в словаре",
+  "suggest.manual": "Хочешь сначала поправить карточку?",
+  "suggest.topics.work": "Работа",
+  "suggest.topics.travel": "Путешествия",
+  "suggest.topics.feelings": "Чувства",
+  "suggest.topics.everyday": "Быт",
+  "suggest.topics.study": "Учёба",
+  "suggest.topics.news": "Новости",
   "courses.eyebrow": "Языки",
   "courses.title": "Хочу учить…",
   "courses.yours": "Твои курсы",
@@ -300,6 +376,12 @@ const RU: Record<string, string> = {
   "profiles.name": "Имя *",
   "profiles.create": "Создать профиль",
   "profiles.current": "текущий",
+  "profiles.level": "Уровень",
+  "profiles.goal": "Цель на день",
+  "profiles.course": "Курс",
+  "profiles.photo": "Фото",
+  "profiles.words": "Слова",
+  "profiles.goalN": "{n} / день",
 };
 
 const UK: Record<string, string> = {
@@ -308,6 +390,7 @@ const UK: Record<string, string> = {
   "nav.vocab": "Словник",
   "nav.add": "＋ Слово",
   "nav.fromText": "З тексту",
+  "nav.suggest": "Добір",
   "nav.practice": "Практика",
   "nav.mistakes": "Помилки",
   "nav.profiles": "Профілі",
@@ -344,6 +427,8 @@ const UK: Record<string, string> = {
   "auth.passwordsMismatch": "Паролі не збігаються",
   "auth.useGoogle": "Цей акаунт через Google. Натисніть «Продовжити з Google».",
   "auth.googleOff": "Вхід через Google ще не налаштований на сервері.",
+  "auth.showPassword": "Показати пароль",
+  "auth.hidePassword": "Сховати пароль",
   "dash.eyebrow": "Ваш простір",
   "dash.title": "Словник, яким справді користуєшся.",
   "dash.learning": "{course} · {name} · {level} · переклади {lang}",
@@ -359,11 +444,13 @@ const UK: Record<string, string> = {
   "dash.quickHint": "Повтори слова на сьогодні. Кожна оцінка йде в стрік.",
   "dash.start": "Почати практику",
   "dash.fromText": "З тексту",
+  "dash.suggest": "Добери слова",
   "dash.errors": "Розбір помилок",
   "vocab.eyebrow": "Бібліотека",
   "vocab.title": "Мій словник",
   "vocab.search": "Пошук слів…",
   "vocab.allLevels": "Усі рівні",
+  "vocab.suggest": "Добір",
   "vocab.empty": "Слів не знайдено.",
   "vocab.delete": "Видалити",
   "vocab.confirmDelete": "Видалити це слово?",
@@ -382,11 +469,16 @@ const UK: Record<string, string> = {
   "word.addTitle": "Додати слово",
   "word.editTitle": "Змінити слово",
   "word.fromTextLink": "Або витягни кілька слів з абзацу.",
+  "word.suggestLink": "Або добери слова під мій рівень.",
   "word.word": "Слово *",
   "word.addContext": "Додати контекст",
   "word.translation": "Переклад ({lang})",
-  "word.definition": "Означення",
+  "word.definition": "Означення ({lang})",
+  "word.definitionHint": "Зрозуміле означення {lang}",
   "word.example": "Приклад",
+  "word.exampleHint": "Природний приклад {lang}",
+  "courseLang.en": "англійською",
+  "courseLang.pl": "польською",
   "word.save": "Зберегти",
   "practice.title": "Як будеш практикувати?",
   "practice.hint": "Згадуй слово, а не просто перечитуй список.",
@@ -407,6 +499,12 @@ const UK: Record<string, string> = {
   "profiles.name": "Ім’я *",
   "profiles.create": "Створити профіль",
   "profiles.current": "поточний",
+  "profiles.level": "Рівень",
+  "profiles.goal": "Ціль на день",
+  "profiles.course": "Курс",
+  "profiles.photo": "Фото",
+  "profiles.words": "Слова",
+  "profiles.goalN": "{n} / день",
 };
 
 const PL: Record<string, string> = {
@@ -414,6 +512,7 @@ const PL: Record<string, string> = {
   "nav.vocab": "Słownik",
   "nav.add": "＋ Słowo",
   "nav.fromText": "Z tekstu",
+  "nav.suggest": "Dobór",
   "nav.practice": "Ćwiczenia",
   "nav.mistakes": "Błędy",
   "nav.profiles": "Profile",
@@ -452,6 +551,8 @@ const PL: Record<string, string> = {
   "auth.passwordsMismatch": "Hasła się nie zgadzają",
   "auth.useGoogle": "To konto używa Google. Kliknij „Kontynuuj z Google”.",
   "auth.googleOff": "Logowanie Google nie jest jeszcze skonfigurowane.",
+  "auth.showPassword": "Pokaż hasło",
+  "auth.hidePassword": "Ukryj hasło",
   "dash.eyebrow": "Twoja przestrzeń",
   "dash.title": "Słownictwo, którego naprawdę używasz.",
   "dash.learning": "{course} · {name} · {level} · tłumaczenia: {lang}",
@@ -467,6 +568,7 @@ const PL: Record<string, string> = {
   "dash.quickHint": "Powtórz słowa na dziś. Każda ocena liczy się do serii.",
   "dash.start": "Zacznij ćwiczyć",
   "dash.fromText": "Z tekstu",
+  "dash.suggest": "Dobierz słowa",
   "dash.errors": "Rozbiór błędów",
   "dash.loading": "Ładowanie…",
   "vocab.eyebrow": "Biblioteka",
@@ -475,6 +577,7 @@ const PL: Record<string, string> = {
   "vocab.allLevels": "Wszystkie poziomy",
   "vocab.add": "＋ Słowo",
   "vocab.fromText": "Z tekstu",
+  "vocab.suggest": "Dobór",
   "vocab.empty": "Brak słów.",
   "vocab.delete": "Usuń",
   "vocab.confirmDelete": "Usunąć to słowo?",
@@ -495,13 +598,18 @@ const PL: Record<string, string> = {
   "word.editTitle": "Edytuj słowo",
   "word.addTitle": "Dodaj słowo",
   "word.fromTextLink": "Albo wyciągnij kilka słów z akapitu.",
+  "word.suggestLink": "Albo dobierz słowa na mój poziom.",
   "word.word": "Słowo *",
   "word.addContext": "Dodaj kontekst",
   "word.adding": "Dodaję…",
   "word.ipa": "Wymowa (IPA)",
   "word.translation": "Tłumaczenie ({lang})",
-  "word.definition": "Definicja",
+  "word.definition": "Definicja ({lang})",
+  "word.definitionHint": "Jasne znaczenie po {lang}",
   "word.example": "Przykład",
+  "word.exampleHint": "Naturalny przykład po {lang}",
+  "courseLang.en": "angielsku",
+  "courseLang.pl": "polsku",
   "word.level": "Poziom",
   "word.topic": "Temat",
   "word.source": "Źródło",
@@ -540,6 +648,31 @@ const PL: Record<string, string> = {
   "from.find": "Znajdź słowa",
   "from.sample": "Przykładowy tekst",
   "from.addSelected": "Dodaj zaznaczone ({n})",
+  "suggest.eyebrow": "Dobór słów",
+  "suggest.title": "Dobierz słowa na mój poziom",
+  "suggest.hint": "Zasugerujemy słowa po {language} na poziomie {level}, z tłumaczeniem na {lang}. Znane pominiemy.",
+  "suggest.level": "Poziom",
+  "suggest.topic": "Temat",
+  "suggest.anyTopic": "Dowolny temat",
+  "suggest.go": "Dobierz słowa",
+  "suggest.again": "Dobierz kolejne",
+  "suggest.empty": "Brak nowych słów na tym poziomie. Spróbuj inny temat.",
+  "suggest.sourceAi": "Dobór na {level}.",
+  "suggest.sourceBank": "Z wbudowanej listy {level}.",
+  "suggest.selected": "Zaznaczono {n}.",
+  "suggest.already": "Już w słowniku",
+  "suggest.add": "Dodaj z kontekstem",
+  "suggest.adding": "Dodaję z kontekstem…",
+  "suggest.added": "Dodano do słownika",
+  "suggest.addError": "Nie udało się dodać słowa",
+  "suggest.fresh": "Jeszcze nie ma w słowniku",
+  "suggest.manual": "Chcesz najpierw poprawić fiszkę?",
+  "suggest.topics.work": "Praca",
+  "suggest.topics.travel": "Podróże",
+  "suggest.topics.feelings": "Uczucia",
+  "suggest.topics.everyday": "Codzienność",
+  "suggest.topics.study": "Nauka",
+  "suggest.topics.news": "Wiadomości",
   "courses.eyebrow": "Języki",
   "courses.title": "Chcę się uczyć…",
   "courses.yours": "Twoje kursy",
@@ -555,6 +688,12 @@ const PL: Record<string, string> = {
   "profiles.name": "Imię *",
   "profiles.create": "Utwórz profil",
   "profiles.current": "bieżący",
+  "profiles.level": "Poziom",
+  "profiles.goal": "Cel dzienny",
+  "profiles.course": "Kurs",
+  "profiles.photo": "Zdjęcie",
+  "profiles.words": "Słowa",
+  "profiles.goalN": "{n} / dzień",
 };
 
 const DICT: Record<NativeLang, Record<string, string>> = {
@@ -579,9 +718,11 @@ const I18nContext = createContext<I18nValue | null>(null);
 
 function readGuestLang(): NativeLang {
   try {
-    return parseNativeLang(localStorage.getItem(STORAGE_KEY), "ru");
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) return parseNativeLang(stored, detectBrowserLang());
+    return detectBrowserLang();
   } catch {
-    return "ru";
+    return detectBrowserLang();
   }
 }
 
@@ -589,13 +730,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const { current } = useProfile();
   const [guestLang, setGuestLang] = useState<NativeLang>(readGuestLang);
 
-  const lang = parseNativeLang(current?.nativeLang || guestLang, "ru");
-
-  useEffect(() => {
-    if (current?.nativeLang) {
-      localStorage.setItem(STORAGE_KEY, current.nativeLang);
-    }
-  }, [current?.nativeLang]);
+  const lang = current?.nativeLang
+    ? parseNativeLang(current.nativeLang, detectBrowserLang())
+    : guestLang;
 
   useEffect(() => {
     document.documentElement.lang = lang;

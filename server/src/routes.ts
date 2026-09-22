@@ -3,6 +3,7 @@ import { requireAuth } from "./guard.js";
 import { query } from "./db.js";
 import { allowEnrich, aiStatus, enrichWord } from "./enrich.js";
 import { allowExtract, extractWords } from "./extract.js";
+import { allowSuggest, parseTopic, suggestWords } from "./suggest.js";
 import { parseNativeLang } from "./languages.js";
 import {
   clearWordMistakes,
@@ -233,6 +234,39 @@ wordsRouter.post("/extract", wrap(async (req, res) => {
     const status = Number((error as { status?: number }).status) || 502;
     res.status(status).json({
       error: error instanceof Error ? error.message : "Could not extract words",
+    });
+  }
+}));
+
+wordsRouter.post("/suggest", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  if (!allowSuggest(scope.profileId)) {
+    res.status(429).json({ error: "Too many suggestions. Try again in a minute." });
+    return;
+  }
+
+  const profile = await query<{ level: CefrLevel }>("SELECT level FROM profiles WHERE id = $1", [scope.profileId]);
+  const known = await query<{ word: string }>(
+    "SELECT word FROM words WHERE profile_id = $1 AND course_code = $2",
+    [scope.profileId, scope.courseCode],
+  );
+
+  try {
+    const result = await suggestWords({
+      courseCode: scope.courseCode,
+      nativeLang: scope.nativeLang,
+      level: req.body?.level !== undefined ? parseLevel(req.body.level) : profile.rows[0]?.level,
+      topic: parseTopic(req.body?.topic),
+      knownWords: known.rows.map((row) => row.word),
+      profileId: scope.profileId,
+    });
+    res.json(result);
+  } catch (error) {
+    const status = Number((error as { status?: number }).status) || 502;
+    res.status(status).json({
+      error: error instanceof Error ? error.message : "Could not suggest words",
     });
   }
 }));

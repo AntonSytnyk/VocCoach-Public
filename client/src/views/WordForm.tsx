@@ -68,6 +68,7 @@ export default function WordForm() {
   }, [id, current?.id, current?.level]);
 
   const native = nativeLangMeta(current?.nativeLang);
+  const courseLang = t(current?.courseCode === "pl" ? "courseLang.pl" : "courseLang.en");
 
   function update<K extends keyof WordInput>(key: K, value: WordInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -140,6 +141,8 @@ export default function WordForm() {
       {!isEdit ? (
         <p className="muted">
           <Link to="/from-text">{t("word.fromTextLink")}</Link>
+          {" · "}
+          <Link to="/suggest">{t("word.suggestLink")}</Link>
         </p>
       ) : null}
       <div className="card">
@@ -176,7 +179,7 @@ export default function WordForm() {
           <p className="muted small ai-hint">
             {aiNote ||
               ai?.label ||
-              `Type a word, then add a ${native.nativeName} translation, definition and example.`}
+              `Type a word, then add a ${native.nativeName} translation and a ${courseLang} definition and example.`}
           </p>
 
           <label>{t("word.ipa")}</label>
@@ -193,12 +196,12 @@ export default function WordForm() {
             placeholder={`e.g. ${native.example}`}
           />
 
-          <label>{t("word.definition")}</label>
+          <label>{t("word.definition", { lang: courseLang })}</label>
           <textarea
             value={form.definition}
             onChange={(e) => update("definition", e.target.value)}
             rows={2}
-            placeholder="A clear meaning in English"
+            placeholder={t("word.definitionHint", { lang: courseLang })}
           />
 
           <label>{t("word.example")}</label>
@@ -206,11 +209,7 @@ export default function WordForm() {
             value={form.example}
             onChange={(e) => update("example", e.target.value)}
             rows={2}
-            placeholder={
-              current?.courseCode === "pl"
-                ? "A natural Polish example"
-                : "A natural English example"
-            }
+            placeholder={t("word.exampleHint", { lang: courseLang })}
           />
 
           <div className="grid2">

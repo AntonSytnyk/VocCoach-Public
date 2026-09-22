@@ -8,7 +8,7 @@ export function NativeLangPick({
   onChange: (code: NativeLang) => void;
 }) {
   return (
-    <div className="course-pick">
+    <div className="lang-pick">
       {NATIVE_LANGS.map((lang) => (
         <button
           key={lang.code}
@@ -16,12 +16,8 @@ export function NativeLangPick({
           className={`course-pick-btn${value === lang.code ? " selected" : ""}`}
           onClick={() => onChange(lang.code)}
         >
-          <span>
-            <strong>{lang.nativeName}</strong>
-            <span className="muted small" style={{ display: "block" }}>
-              {lang.name}
-            </span>
-          </span>
+          <strong>{lang.nativeName}</strong>
+          <span className="muted small">{lang.name}</span>
         </button>
       ))}
     </div>

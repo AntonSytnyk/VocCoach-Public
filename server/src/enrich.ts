@@ -65,7 +65,7 @@ export async function enrichWord(input: {
 
   const courseCode = input.courseCode === "pl" ? "pl" : "en";
   const nativeLang = parseNativeLang(input.nativeLang);
-  const cacheKey = `${courseCode}:${nativeLang}:${word.toLowerCase()}`;
+  const cacheKey = `${courseCode}:${nativeLang}:def-${courseCode}:${word.toLowerCase()}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_MS) {
     return cached.data;
@@ -85,6 +85,7 @@ export async function enrichWord(input: {
     try {
       const data = await attempt();
       if (data.definition || data.translation || data.example) {
+        await localizeDefinition(data, courseCode);
         if (!data.ipa) {
           data.ipa = await lookupIpa(word, courseCode);
         }
@@ -112,22 +113,21 @@ function promptFor(word: string, courseCode: string, nativeLang: NativeLang, lev
 Word: ${word}
 Learner CEFR: ${level || "B2"}
 Native language: ${native.name} (${native.nativeName})
-UI language: English
 
 Return JSON only with:
 {
   "translation": "short ${native.name} translation, e.g. ${native.example}",
-  "definition": "one clear English definition",
+  "definition": "one clear ${language} definition of the word${courseCode === "pl" ? ' (in Polish, e.g. \\"uczucie, gdy spraw jest zbyt dużo\\")' : ""}",
   "example": "one natural ${language} sentence that contains the exact word '${word}'",
   "level": "B1, B2, C1 or C2",
   "topic": "one topic such as Work, Feelings, Travel",
-  "notes": "optional short English usage note, or empty string",
+  "notes": "optional short ${language} usage note, or empty string",
   "ipa": "IPA transcription of the ${language} word, e.g. /rɪˈzɪliənt/"
 }
 
 Rules:
 - translation must be ${native.name}
-- definition must be English
+- definition must be written entirely in ${language}${courseCode === "pl" ? ", never English" : ""}
 - example must be ${language} and must include the exact characters of "${word}"
 - ipa must be International Phonetic Alphabet for "${word}"
 - do not invent a different lemma
@@ -268,8 +268,9 @@ async function enrichWithPollinations(word: string, courseCode: string, nativeLa
 }
 
 async function enrichWithDictionary(word: string, courseCode: string, nativeLang: NativeLang, level?: CefrLevel): Promise<Enrichment> {
-  const wikiUrl = `https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(word)}`;
   const from = courseCode === "pl" ? "pl" : "en";
+  const wikiHost = courseCode === "pl" ? "pl.wiktionary.org" : "en.wiktionary.org";
+  const wikiUrl = `https://${wikiHost}/api/rest_v1/page/definition/${encodeURIComponent(word)}`;
   const [wikiResult, translation, datamuse] = await Promise.all([
     fetchJson(wikiUrl, {
       headers: {
@@ -286,12 +287,16 @@ async function enrichWithDictionary(word: string, courseCode: string, nativeLang
   let topic = datamuse.topic;
   if (wikiResult?.ok) {
     const page = (await wikiResult.json().catch(() => ({}))) as Record<string, WikiSense[]>;
-    const senses = page.en || page.pl || Object.values(page)[0] || [];
+    const senses = page[from] || page.en || page.pl || Object.values(page)[0] || [];
     const first = senses[0];
     const def = first?.definitions?.[0];
     definition = definition || clip(stripHtml(def?.definition || ""), 280);
     example = clip(stripHtml(def?.examples?.[0] || ""), 280);
     topic = topic || clip(first?.partOfSpeech || "", 40);
+  }
+
+  if (courseCode === "pl" && definition && looksEnglish(definition)) {
+    definition = (await translate(definition, "en", "pl", 280)) || definition;
   }
 
   example = ensureExample(example, word, courseCode);
@@ -302,7 +307,7 @@ async function enrichWithDictionary(word: string, courseCode: string, nativeLang
   return {
     word,
     translation,
-    definition: definition || (courseCode === "pl" ? `Polish word: ${word}` : ""),
+    definition: definition || "",
     example,
     level: level || "B2",
     topic: topic || "General",
@@ -311,6 +316,19 @@ async function enrichWithDictionary(word: string, courseCode: string, nativeLang
     source: "Free dictionary",
     provider: "dictionary",
   };
+}
+
+async function localizeDefinition(data: Enrichment, courseCode: string) {
+  if (courseCode !== "pl" || !data.definition || !looksEnglish(data.definition)) return;
+  const translated = await translate(data.definition, "en", "pl", 280);
+  if (translated) data.definition = translated;
+}
+
+function looksEnglish(value: string) {
+  if (/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(value)) return false;
+  return /\b(the|a|an|of|to|and|in|is|that|for|with|as|by|or|from|feeling|unable|willing|amount|act|person|something|someone)\b/i.test(
+    value,
+  );
 }
 
 async function datamuseDefinition(word: string) {
@@ -332,7 +350,7 @@ async function datamuseDefinition(word: string) {
   }
 }
 
-async function translate(word: string, from: string, to: string) {
+async function translate(word: string, from: string, to: string, max = 120) {
   try {
     const res = await fetchJson(
       `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=${from}|${to}`,
@@ -342,7 +360,7 @@ async function translate(word: string, from: string, to: string) {
     const body = (await res.json().catch(() => ({}))) as {
       responseData?: { translatedText?: string };
     };
-    const textValue = clip(body.responseData?.translatedText || "", 120);
+    const textValue = clip(body.responseData?.translatedText || "", max);
     if (!textValue || textValue.toLowerCase() === word.toLowerCase()) return "";
     return textValue;
   } catch {

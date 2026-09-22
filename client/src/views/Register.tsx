@@ -5,6 +5,7 @@ import { GoogleButton } from "../GoogleButton";
 import { useT } from "../i18n";
 import { type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
+import { PasswordField } from "../PasswordField";
 
 export default function Register() {
   const { user, ready, register } = useAuth();
@@ -80,8 +81,7 @@ export default function Register() {
           <NativeLangPick value={nativeLang} onChange={pickNative} />
           <p className="muted small">{t("auth.nativeHint")}</p>
           <label>{t("auth.password")}</label>
-          <input
-            type="password"
+          <PasswordField
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="At least 8 characters"
@@ -90,8 +90,7 @@ export default function Register() {
             required
           />
           <label>{t("auth.confirm")}</label>
-          <input
-            type="password"
+          <PasswordField
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
             placeholder="Repeat password"

@@ -7,9 +7,19 @@ export const NATIVE_LANGS = [
 
 export type NativeLang = (typeof NATIVE_LANGS)[number]["code"];
 
-export function parseNativeLang(value: unknown, fallback: NativeLang = "ru"): NativeLang {
-  const code = String(value ?? "").trim().toLowerCase();
-  return NATIVE_LANGS.some((item) => item.code === code) ? (code as NativeLang) : fallback;
+export function parseNativeLang(value: unknown, fallback: NativeLang = "en"): NativeLang {
+  const short = String(value ?? "").trim().toLowerCase().split(/[-_]/)[0];
+  return NATIVE_LANGS.some((item) => item.code === short) ? (short as NativeLang) : fallback;
+}
+
+export function detectBrowserLang(fallback: NativeLang = "en"): NativeLang {
+  if (typeof navigator === "undefined") return fallback;
+  const candidates = [...(navigator.languages ?? []), navigator.language];
+  for (const raw of candidates) {
+    const short = String(raw ?? "").trim().toLowerCase().split(/[-_]/)[0];
+    if (NATIVE_LANGS.some((item) => item.code === short)) return short as NativeLang;
+  }
+  return fallback;
 }
 
 export function nativeLangMeta(code?: string) {

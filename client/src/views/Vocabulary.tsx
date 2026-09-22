@@ -101,6 +101,9 @@ export default function Vocabulary() {
         <Link className="button" to="/from-text">
           {t("vocab.fromText")}
         </Link>
+        <Link className="button" to="/suggest">
+          {t("vocab.suggest")}
+        </Link>
       </div>
       {filtered.length === 0 ? (
         <div className="card empty">{t("vocab.empty")}</div>

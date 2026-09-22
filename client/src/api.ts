@@ -5,6 +5,7 @@ import type {
   Course,
   ExtractResult,
   MistakeList,
+  SuggestResult,
   Profile,
   Rating,
   Stats,
@@ -95,6 +96,11 @@ export const api = {
     request<ExtractResult>("/words/extract", {
       method: "POST",
       body: JSON.stringify({ text }),
+    }),
+  suggestWords: (payload: { level?: CefrLevel; topic?: string }) =>
+    request<SuggestResult>("/words/suggest", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
   enrichWord: (payload: { word: string; level?: CefrLevel }) =>
     request<WordContext>("/words/enrich", {

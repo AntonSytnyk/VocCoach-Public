@@ -83,7 +83,7 @@ export const COURSE_VOCAB: Record<string, StarterWord[]> = {
     {
       word: "przytłoczony",
       translation: "перегруженный",
-      definition: "feeling unable to deal with everything because there is too much to do",
+      definition: "taki, który nie daje rady ze wszystkim, bo jest tego za dużo",
       example: "Czułem się całkowicie przytłoczony ilością pracy.",
       level: "B2",
       topic: "Work",
@@ -92,7 +92,7 @@ export const COURSE_VOCAB: Record<string, StarterWord[]> = {
     {
       word: "niechętny",
       translation: "неохотно готовый",
-      definition: "not willing or eager to do something",
+      definition: "niechętny do zrobienia czegoś, bez ochoty",
       example: "Był niechętny przyjęciu oferty.",
       level: "B2",
       topic: "Feelings",
@@ -101,7 +101,7 @@ export const COURSE_VOCAB: Record<string, StarterWord[]> = {
     {
       word: "obciążenie",
       translation: "рабочая нагрузка",
-      definition: "the amount of work that a person has to do",
+      definition: "ilość pracy, którą ktoś musi wykonać",
       example: "Moje obciążenie wzrosło w tym miesiącu.",
       level: "B2",
       topic: "Work",
@@ -111,7 +111,7 @@ export const COURSE_VOCAB: Record<string, StarterWord[]> = {
     {
       word: "delegowanie",
       translation: "делегирование",
-      definition: "the act of giving a task or responsibility to another person",
+      definition: "przekazanie zadania lub odpowiedzialności innej osobie",
       example: "Dobre delegowanie oszczędza menedżerom dużo czasu.",
       level: "C1",
       topic: "Management",
@@ -150,6 +150,30 @@ export async function insertStarterVocab(query: QueryFn, profileId: number, cour
         profileId,
         parseCourseCode(courseCode),
       ],
+    );
+  }
+}
+
+const ENGLISH_POLISH_DEFS: Record<string, string> = {
+  "feeling unable to deal with everything because there is too much to do":
+    "taki, który nie daje rady ze wszystkim, bo jest tego za dużo",
+  "not willing or eager to do something": "niechętny do zrobienia czegoś, bez ochoty",
+  "the amount of work that a person has to do": "ilość pracy, którą ktoś musi wykonać",
+  "the act of giving a task or responsibility to another person":
+    "przekazanie zadania lub odpowiedzialności innej osobie",
+};
+
+export async function repairPolishDefinitions(query: QueryFn) {
+  for (const [english, polish] of Object.entries(ENGLISH_POLISH_DEFS)) {
+    await query("UPDATE words SET definition = $1 WHERE course_code = 'pl' AND definition = $2", [
+      polish,
+      english,
+    ]);
+  }
+  for (const item of COURSE_VOCAB.pl) {
+    await query(
+      "UPDATE words SET definition = $1 WHERE course_code = 'pl' AND lower(word) = lower($2)",
+      [item.definition, item.word],
     );
   }
 }

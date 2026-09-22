@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
-import { COURSES, insertStarterVocab, parseCourseCode } from "./vocab.js";
+import { COURSES, insertStarterVocab, parseCourseCode, repairPolishDefinitions } from "./vocab.js";
 
 type QueryResult<T> = { rows: T[] };
 
@@ -152,6 +152,8 @@ async function migrate(query: QueryFn) {
       await insertStarterVocab(query, profile.id, courseCode);
     }
   }
+
+  await repairPolishDefinitions(query);
 }
 
 export async function initDb() {

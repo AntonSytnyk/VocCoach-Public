@@ -3,9 +3,10 @@ import { Avatar, readAvatarFile } from "../avatar";
 import { COURSE_OPTIONS } from "../courses";
 import { CourseFlag } from "../flag";
 import { useT } from "../i18n";
+import { parseNativeLang, type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
 import { useProfile } from "../profile";
-import type { CefrLevel } from "../types";
+import type { CefrLevel, Profile } from "../types";
 
 const GOALS = [5, 10, 15, 20];
 
@@ -15,13 +16,13 @@ export default function Profiles() {
   const [name, setName] = useState("");
   const [level, setLevel] = useState<CefrLevel>("B2");
   const [courseCode, setCourseCode] = useState("en");
-  const [nativeLang, setNativeLang] = useState("ru");
+  const [nativeLang, setNativeLang] = useState<NativeLang>("ru");
   const [dailyGoal, setDailyGoal] = useState(10);
   const [avatar, setAvatar] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editLevel, setEditLevel] = useState<CefrLevel>("B2");
-  const [editNativeLang, setEditNativeLang] = useState("ru");
+  const [editNativeLang, setEditNativeLang] = useState<NativeLang>("ru");
   const [editCourseCode, setEditCourseCode] = useState("en");
   const [editDailyGoal, setEditDailyGoal] = useState(10);
   const [editAvatar, setEditAvatar] = useState("");
@@ -82,6 +83,16 @@ export default function Profiles() {
     }
   }
 
+  function startEdit(profile: Profile) {
+    setEditingId(profile.id);
+    setEditName(profile.name);
+    setEditLevel(profile.level);
+    setEditNativeLang(parseNativeLang(profile.nativeLang, "ru"));
+    setEditCourseCode(profile.courseCode || "en");
+    setEditDailyGoal(profile.dailyGoal || 10);
+    setEditAvatar(profile.avatar);
+  }
+
   return (
     <>
       <div className="eyebrow">{t("profiles.eyebrow")}</div>
@@ -108,7 +119,7 @@ export default function Profiles() {
               />
             </div>
             <div>
-              <label>Level</label>
+              <label>{t("profiles.level")}</label>
               <select value={level} onChange={(event) => setLevel(event.target.value as CefrLevel)}>
                 <option>B1</option>
                 <option>B2</option>
@@ -120,28 +131,16 @@ export default function Profiles() {
           <label>{t("profiles.native")}</label>
           <NativeLangPick value={nativeLang} onChange={setNativeLang} />
           <p className="muted small">{t("profiles.nativeHint")}</p>
-          <label>Daily goal</label>
+          <label>{t("profiles.goal")}</label>
           <select value={dailyGoal} onChange={(event) => setDailyGoal(Number(event.target.value))}>
             {GOALS.map((goal) => (
               <option key={goal} value={goal}>
-                {goal} words a day
+                {t("profiles.goalN", { n: goal })}
               </option>
             ))}
           </select>
-          <label>Starting course</label>
-          <div className="course-pick">
-            {COURSE_OPTIONS.map((course) => (
-              <button
-                key={course.code}
-                type="button"
-                className={`course-pick-btn${courseCode === course.code ? " selected" : ""}`}
-                onClick={() => setCourseCode(course.code)}
-              >
-                <CourseFlag code={course.code} size={28} />
-                {course.name}
-              </button>
-            ))}
-          </div>
+          <label>{t("profiles.course")}</label>
+          <CoursePick value={courseCode} onChange={setCourseCode} />
           <div className="form-actions">
             <button className="primary" type="submit">
               {t("profiles.create")}
@@ -152,36 +151,67 @@ export default function Profiles() {
 
       {error ? <p className="error">{error}</p> : null}
 
-      <div className="card table-card" style={{ marginTop: 18 }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Profile</th>
-              <th>Level</th>
-              <th>{t("profiles.native")}</th>
-              <th>Streak</th>
-              <th>Course</th>
-              <th>Words</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {profiles.map((profile) => (
-              <tr key={profile.id}>
-                <td>
-                  {editingId === profile.id ? (
-                    <>
-                      <AvatarPicker
-                        name={editName || profile.name}
-                        avatar={editAvatar}
-                        onFile={(file) => pickFile(file, setEditAvatar)}
-                        onClear={() => setEditAvatar("")}
-                      />
+      <div className="profile-list">
+        {profiles.map((profile) => {
+          const editing = editingId === profile.id;
+          return (
+            <article key={profile.id} className={`card profile-card${current?.id === profile.id ? " is-current" : ""}`}>
+              {editing ? (
+                <>
+                  <AvatarPicker
+                    name={editName || profile.name}
+                    avatar={editAvatar}
+                    onFile={(file) => pickFile(file, setEditAvatar)}
+                    onClear={() => setEditAvatar("")}
+                  />
+                  <div className="grid2">
+                    <div>
+                      <label>{t("profiles.name")}</label>
                       <input value={editName} onChange={(event) => setEditName(event.target.value)} />
-                    </>
-                  ) : (
+                    </div>
+                    <div>
+                      <label>{t("profiles.level")}</label>
+                      <select
+                        value={editLevel}
+                        onChange={(event) => setEditLevel(event.target.value as CefrLevel)}
+                      >
+                        <option>B1</option>
+                        <option>B2</option>
+                        <option>C1</option>
+                        <option>C2</option>
+                      </select>
+                    </div>
+                  </div>
+                  <label>{t("profiles.native")}</label>
+                  <NativeLangPick value={editNativeLang} onChange={setEditNativeLang} />
+                  <p className="muted small">{t("profiles.nativeHint")}</p>
+                  <label>{t("profiles.goal")}</label>
+                  <select
+                    value={editDailyGoal}
+                    onChange={(event) => setEditDailyGoal(Number(event.target.value))}
+                  >
+                    {GOALS.map((goal) => (
+                      <option key={goal} value={goal}>
+                        {t("profiles.goalN", { n: goal })}
+                      </option>
+                    ))}
+                  </select>
+                  <label>{t("profiles.course")}</label>
+                  <CoursePick value={editCourseCode} onChange={setEditCourseCode} />
+                  <div className="form-actions">
+                    <button className="primary" type="button" onClick={() => void onSave(profile.id)}>
+                      {t("common.save")}
+                    </button>
+                    <button type="button" onClick={() => setEditingId(null)}>
+                      {t("common.cancel")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="profile-card-head">
                     <div className="profile-name">
-                      <Avatar profile={profile} size={40} />
+                      <Avatar profile={profile} size={48} />
                       <span>
                         <strong>{profile.name}</strong>
                         {current?.id === profile.id ? (
@@ -189,110 +219,55 @@ export default function Profiles() {
                         ) : null}
                       </span>
                     </div>
-                  )}
-                </td>
-                <td>
-                  {editingId === profile.id ? (
-                    <select
-                      value={editLevel}
-                      onChange={(event) => setEditLevel(event.target.value as CefrLevel)}
-                    >
-                      <option>B1</option>
-                      <option>B2</option>
-                      <option>C1</option>
-                      <option>C2</option>
-                    </select>
-                  ) : (
                     <span className="badge">{profile.level}</span>
-                  )}
-                </td>
-                <td>
-                  {editingId === profile.id ? (
-                    <>
-                      <div>{profile.nativeLangName}</div>
-                      <label className="small">Daily goal</label>
-                      <select
-                        value={editDailyGoal}
-                        onChange={(event) => setEditDailyGoal(Number(event.target.value))}
-                      >
-                        {GOALS.map((goal) => (
-                          <option key={goal} value={goal}>
-                            {goal} / day
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  ) : (
-                    profile.nativeLangName
-                  )}
-                </td>
-                <td>
-                  {profile.streak ? `🔥 ${profile.streak}` : "—"}
-                  <div className="muted small">
-                    {profile.practiceToday}/{profile.dailyGoal} today
                   </div>
-                </td>
-                <td>
-                  {editingId === profile.id ? (
-                    <div className="course-pick">
-                      {COURSE_OPTIONS.map((course) => (
-                        <button
-                          key={course.code}
-                          type="button"
-                          className={`course-pick-btn${editCourseCode === course.code ? " selected" : ""}`}
-                          onClick={() => setEditCourseCode(course.code)}
-                        >
-                          <CourseFlag code={course.code} size={22} />
-                          {course.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
+                  <div className="profile-meta">
+                    <span>{profile.nativeLangName}</span>
+                    <span>{profile.streak ? `🔥 ${profile.streak}` : "—"}</span>
+                    <span>
+                      {profile.practiceToday}/{profile.dailyGoal}
+                    </span>
                     <span className="course-mini">
-                      <CourseFlag code={profile.courseCode} size={22} />
+                      <CourseFlag code={profile.courseCode} size={20} />
                       {profile.courseName}
                     </span>
-                  )}
-                </td>
-                <td>{profile.wordCount}</td>
-                <td>
-                  {editingId === profile.id ? (
-                    <div className="form-actions">
-                      <button className="primary" type="button" onClick={() => onSave(profile.id)}>
-                        {t("common.save")}
-                      </button>
-                      <button type="button" onClick={() => setEditingId(null)}>
-                        {t("common.cancel")}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="form-actions">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(profile.id);
-                          setEditName(profile.name);
-                          setEditLevel(profile.level);
-                          setEditNativeLang(profile.nativeLang || "ru");
-                          setEditCourseCode(profile.courseCode || "en");
-                          setEditDailyGoal(profile.dailyGoal || 10);
-                          setEditAvatar(profile.avatar);
-                        }}
-                      >
-                        {t("common.edit")}
-                      </button>
-                      <button className="danger" type="button" onClick={() => onDelete(profile.id)}>
-                        {t("common.delete")}
-                      </button>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                    <span>
+                      {profile.wordCount} {t("profiles.words")}
+                    </span>
+                  </div>
+                  <div className="form-actions">
+                    <button type="button" onClick={() => startEdit(profile)}>
+                      {t("common.edit")}
+                    </button>
+                    <button className="danger" type="button" onClick={() => void onDelete(profile.id)}>
+                      {t("common.delete")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </article>
+          );
+        })}
       </div>
     </>
+  );
+}
+
+function CoursePick({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  return (
+    <div className="course-pick">
+      {COURSE_OPTIONS.map((course) => (
+        <button
+          key={course.code}
+          type="button"
+          className={`course-pick-btn${value === course.code ? " selected" : ""}`}
+          onClick={() => onChange(course.code)}
+        >
+          <CourseFlag code={course.code} size={22} />
+          {course.name}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -307,19 +282,18 @@ function AvatarPicker({
   onFile: (file: File | undefined) => void;
   onClear: () => void;
 }) {
+  const { t } = useT();
   return (
     <div className="avatar-picker">
       <Avatar profile={{ name, avatar }} size={64} />
       <div>
-        <label>Photo</label>
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(event) => onFile(event.target.files?.[0])}
-        />
+        <label className="file-btn">
+          {t("profiles.photo")}
+          <input type="file" accept="image/*" onChange={(event) => onFile(event.target.files?.[0])} />
+        </label>
         {avatar ? (
           <button type="button" onClick={onClear}>
-            Remove photo
+            {t("common.delete")}
           </button>
         ) : null}
       </div>

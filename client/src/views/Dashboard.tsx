@@ -89,6 +89,9 @@ export default function Dashboard() {
             <Link className="button" to="/from-text">
               {t("dash.fromText")}
             </Link>
+            <Link className="button" to="/suggest">
+              {t("dash.suggest")}
+            </Link>
             <Link className="button" to="/mistakes">
               {t("dash.errors")}
             </Link>

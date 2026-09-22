@@ -10,6 +10,7 @@ import Mistakes from "./views/Mistakes";
 import Practice from "./views/Practice";
 import Profiles from "./views/Profiles";
 import Register from "./views/Register";
+import Suggest from "./views/Suggest";
 import Vocabulary from "./views/Vocabulary";
 import WordForm from "./views/WordForm";
 
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/words/new" element={<WordForm />} />
           <Route path="/words/:id" element={<WordForm />} />
           <Route path="/from-text" element={<FromText />} />
+          <Route path="/suggest" element={<Suggest />} />
           <Route path="/practice" element={<Practice />} />
           <Route path="/mistakes" element={<Mistakes />} />
           <Route path="/profiles" element={<Profiles />} />

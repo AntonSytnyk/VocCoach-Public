@@ -126,6 +126,20 @@ export type ExtractResult = {
   source: "ai" | "text";
 };
 
+export type SuggestedWord = {
+  word: string;
+  translation: string;
+  topic: string;
+  alreadyKnown: boolean;
+};
+
+export type SuggestResult = {
+  words: SuggestedWord[];
+  level: CefrLevel;
+  topic: string;
+  source: "ai" | "bank";
+};
+
 export type AuthUser = {
   id: number;
   email: string;

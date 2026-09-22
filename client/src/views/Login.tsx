@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { GoogleButton } from "../GoogleButton";
 import { useT } from "../i18n";
+import { PasswordField } from "../PasswordField";
 
 export default function Login() {
   const { user, ready, login } = useAuth();
@@ -56,8 +57,7 @@ export default function Login() {
             required
           />
           <label>{t("auth.password")}</label>
-          <input
-            type="password"
+          <PasswordField
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Your password"
