@@ -15,16 +15,22 @@ function pickVoice(lang: string) {
   );
 }
 
-export function speak(text: string, courseCode?: string) {
+export function speak(text: string, courseCode?: string, rate = 0.92) {
   const value = text.trim();
-  if (!value || typeof window === "undefined" || !window.speechSynthesis) return;
+  if (!value || typeof window === "undefined" || !window.speechSynthesis) {
+    return Promise.resolve();
+  }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(value);
   utterance.lang = voiceLang(courseCode);
-  utterance.rate = 0.92;
+  utterance.rate = rate;
   const voice = pickVoice(utterance.lang);
   if (voice) utterance.voice = voice;
-  window.speechSynthesis.speak(utterance);
+  return new Promise<void>((resolve) => {
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
 }
 
 export function SpeakButton({

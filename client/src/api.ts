@@ -4,6 +4,9 @@ import type {
   CefrLevel,
   Course,
   ExtractResult,
+  ImportResult,
+  LessonResult,
+  ShareDeck,
   MistakeList,
   SuggestResult,
   Profile,
@@ -102,6 +105,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  startLesson: (payload?: { count?: number; level?: CefrLevel; topic?: string }) =>
+    request<LessonResult>("/words/lesson", {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
   enrichWord: (payload: { word: string; level?: CefrLevel }) =>
     request<WordContext>("/words/enrich", {
       method: "POST",
@@ -109,6 +117,23 @@ export const api = {
     }),
   createWord: (payload: WordInput) =>
     request<Word>("/words", { method: "POST", body: JSON.stringify(payload) }),
+  importWords: (words: WordInput[]) =>
+    request<ImportResult>("/words/import", {
+      method: "POST",
+      body: JSON.stringify({ words }),
+    }),
+  createShare: (rotate = false) =>
+    request<{ token: string }>("/shares", {
+      method: "POST",
+      body: JSON.stringify({ rotate }),
+    }),
+  getShare: (token: string) => request<ShareDeck>(`/shares/${token}`),
+  copyShare: (token: string, words?: string[]) =>
+    request<ImportResult>(`/shares/${token}/copy`, {
+      method: "POST",
+      body: JSON.stringify(words ? { words } : {}),
+    }),
+  revokeShare: () => request<void>("/shares", { method: "DELETE" }),
   updateWord: (id: number, payload: WordInput) =>
     request<Word>(`/words/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deleteWord: (id: number) => request<void>(`/words/${id}`, { method: "DELETE" }),

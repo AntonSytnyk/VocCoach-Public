@@ -3,9 +3,10 @@ import { Avatar, readAvatarFile } from "../avatar";
 import { COURSE_OPTIONS } from "../courses";
 import { CourseFlag } from "../flag";
 import { useT } from "../i18n";
-import { parseNativeLang, type NativeLang } from "../languages";
+import { detectBrowserLang, parseNativeLang, type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
 import { useProfile } from "../profile";
+import { ShareBox } from "../ShareBox";
 import { CEFR_LEVELS, type CefrLevel, type Profile } from "../types";
 
 const GOALS = [5, 10, 15, 20];
@@ -16,7 +17,7 @@ export default function Profiles() {
   const [name, setName] = useState("");
   const [level, setLevel] = useState<CefrLevel>("B2");
   const [courseCode, setCourseCode] = useState("en");
-  const [nativeLang, setNativeLang] = useState<NativeLang>("ru");
+  const [nativeLang, setNativeLang] = useState<NativeLang>(detectBrowserLang);
   const [dailyGoal, setDailyGoal] = useState(10);
   const [avatar, setAvatar] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -233,6 +234,12 @@ export default function Profiles() {
                       {profile.wordCount} {t("profiles.words")}
                     </span>
                   </div>
+                  {current?.id === profile.id ? (
+                    <>
+                      <h3>{t("share.boxTitle")}</h3>
+                      <ShareBox />
+                    </>
+                  ) : null}
                   <div className="form-actions">
                     <button type="button" onClick={() => startEdit(profile)}>
                       {t("common.edit")}

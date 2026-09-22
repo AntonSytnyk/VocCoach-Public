@@ -11,8 +11,8 @@ import {
   type Exercise,
   type PracticeMode,
 } from "../practice/exercises";
-import { Pronounce, SpeakButton } from "../speak";
-import type { Rating } from "../types";
+import { Pronounce, SpeakButton, speak } from "../speak";
+import type { Rating, Word } from "../types";
 
 const ratings: { value: Rating; label: string }[] = [
   { value: "Again", label: "❌ Again" },
@@ -21,12 +21,29 @@ const ratings: { value: Rating; label: string }[] = [
   { value: "Easy", label: "⭐ Easy" },
 ];
 
+function parseLessonIds(value: string) {
+  return value.split(",").map(Number).filter((id) => Number.isInteger(id) && id > 0);
+}
+
+async function loadDue(mode: PracticeMode, idsParam: string): Promise<Word[]> {
+  if (mode === "weak") return api.getWeakWords();
+  if (mode === "lesson") {
+    const ids = parseLessonIds(idsParam);
+    if (!ids.length) return [];
+    const library = await api.getWords();
+    const map = new Map(library.map((word) => [word.id, word]));
+    return ids.map((id) => map.get(id)).filter((word): word is Word => Boolean(word));
+  }
+  return api.getDueWords();
+}
+
 export default function Practice() {
   const { t } = useT();
   const { current, refresh } = useProfile();
   const [params, setParams] = useSearchParams();
   const modeParam = params.get("mode");
   const mode = isPracticeMode(modeParam) ? modeParam : null;
+  const idsParam = params.get("ids") || "";
 
   const [queue, setQueue] = useState<Exercise[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,12 +66,12 @@ export default function Practice() {
     setSessionDone(false);
     resetCard();
 
-    Promise.all([mode === "weak" ? api.getWeakWords() : api.getDueWords(), api.getWords()])
+    Promise.all([loadDue(mode, idsParam), api.getWords()])
       .then(([due, library]) => {
-        setQueue(buildSession(mode === "weak" ? "mixed" : mode, due, library));
+        setQueue(buildSession(mode === "weak" || mode === "lesson" ? "mixed" : mode, due, library));
       })
       .catch((err: Error) => setError(err.message));
-  }, [mode]);
+  }, [mode, idsParam]);
 
   function start(next: PracticeMode) {
     setParams({ mode: next });
@@ -137,7 +154,9 @@ export default function Practice() {
         <h2>
           {mode === "weak"
             ? "No weak words right now."
-            : mode === "gap"
+            : mode === "lesson"
+              ? t("dash.lessonEmpty")
+              : mode === "gap"
               ? "No gap-fill sentences yet."
               : mode === "translation"
                 ? "No translations or definitions to practise."
@@ -146,13 +165,15 @@ export default function Practice() {
         <p className="muted">
           {mode === "weak"
             ? "Wrong answers from practice will show up in Mistakes, then you can drill them here."
-            : mode === "gap"
+            : mode === "lesson"
+              ? t("dash.lessonEmptyHint")
+              : mode === "gap"
               ? "Add an example sentence that contains the target word."
               : "Add a word first, then come back to practise."}
         </p>
         <div className="form-actions" style={{ justifyContent: "center" }}>
-          <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
-            {mode === "weak" ? "Back to mistakes" : "Add a word"}
+          <Link className="button primary" to={mode === "weak" ? "/mistakes" : mode === "lesson" ? "/" : "/words/new"}>
+            {mode === "weak" ? "Back to mistakes" : mode === "lesson" ? t("dash.lesson") : "Add a word"}
           </Link>
           <button type="button" onClick={() => setParams({})}>
             Change exercise
@@ -306,6 +327,15 @@ function ExerciseCard({
         </>
       ) : null}
 
+      {exercise.type === "listen" && !checked ? (
+        <ListenPrompt
+          exercise={exercise}
+          draft={draft}
+          onDraft={onDraft}
+          onCheck={onCheck}
+        />
+      ) : null}
+
       {exercise.type === "translation" || exercise.type === "gap" ? (
         <TypePrompt
           exercise={exercise}
@@ -384,7 +414,7 @@ function TypePrompt({
           className="answer-input"
           value={draft}
           onChange={(event) => onDraft(event.target.value)}
-          placeholder="English word"
+          placeholder={t("practice.typeWord")}
           autoComplete="off"
           autoFocus
           disabled={checked}
@@ -394,6 +424,73 @@ function TypePrompt({
             {t("practice.check")}
           </button>
         ) : null}
+      </form>
+    </>
+  );
+}
+
+function ListenPrompt({
+  exercise,
+  draft,
+  onDraft,
+  onCheck,
+}: {
+  exercise: Exercise;
+  draft: string;
+  onDraft: (value: string) => void;
+  onCheck: () => void;
+}) {
+  const { t } = useT();
+  const audio = exercise.audio || exercise.word.word;
+  const sentence = audio !== exercise.word.word;
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPlaying(true);
+    void speak(audio, exercise.word.courseCode, 0.82).finally(() => {
+      if (!cancelled) setPlaying(false);
+    });
+    return () => {
+      cancelled = true;
+      window.speechSynthesis?.cancel();
+    };
+  }, [audio, exercise.word.courseCode, exercise.word.id]);
+
+  function play() {
+    setPlaying(true);
+    void speak(audio, exercise.word.courseCode, 0.82).finally(() => setPlaying(false));
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (draft.trim()) onCheck();
+  }
+
+  return (
+    <>
+      <p className="muted">{sentence ? t("practice.listenSentence") : t("practice.listenWord")}</p>
+      <button
+        type="button"
+        className={playing ? "listen-play is-playing" : "listen-play"}
+        onClick={play}
+        aria-label={t("practice.replay")}
+      >
+        🔊
+      </button>
+      <p className="muted small">{t("practice.replay")}</p>
+      <form onSubmit={submit}>
+        <input
+          className="answer-input"
+          value={draft}
+          onChange={(event) => onDraft(event.target.value)}
+          placeholder={t("practice.typeWord")}
+          autoComplete="off"
+          autoFocus
+        />
+        <button className="primary" type="submit" disabled={!draft.trim()}>
+          {t("practice.check")}
+        </button>
       </form>
     </>
   );

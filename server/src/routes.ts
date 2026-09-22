@@ -3,6 +3,7 @@ import { requireAuth } from "./guard.js";
 import { query } from "./db.js";
 import { allowEnrich, aiStatus, enrichWord } from "./enrich.js";
 import { allowExtract, extractWords } from "./extract.js";
+import { vocabCoverage, loadCells, pickFocus } from "./progress.js";
 import { allowSuggest, parseTopic, suggestWords } from "./suggest.js";
 import { parseNativeLang } from "./languages.js";
 import {
@@ -139,6 +140,14 @@ wordsRouter.get("/stats", wrap(async (req, res) => {
   const row = result.rows[0];
   const total = Number(row?.total ?? 0);
   const mastered = Number(row?.mastered ?? 0);
+  const profile = await query<{ level: CefrLevel }>("SELECT level FROM profiles WHERE id = $1", [
+    scope.profileId,
+  ]);
+  const coverage = await vocabCoverage(
+    scope.profileId,
+    scope.courseCode,
+    parseLevel(profile.rows[0]?.level),
+  );
   res.json({
     total,
     due: Number(row?.due ?? 0),
@@ -148,6 +157,9 @@ wordsRouter.get("/stats", wrap(async (req, res) => {
     newWords: Number(row?.new_words ?? 0),
     masteryPercent: total ? Math.round((mastered / total) * 100) : 0,
     weak: await weakCount(scope),
+    levels: coverage.levels,
+    topics: coverage.topics,
+    focus: coverage.focus,
   });
 }));
 
@@ -271,6 +283,124 @@ wordsRouter.post("/suggest", wrap(async (req, res) => {
   }
 }));
 
+wordsRouter.post("/lesson", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  if (!allowSuggest(scope.profileId)) {
+    res.status(429).json({ error: "Too many suggestions. Try again in a minute." });
+    return;
+  }
+
+  const profile = await query<{ level: CefrLevel; daily_goal: number | string }>(
+    "SELECT level, daily_goal FROM profiles WHERE id = $1",
+    [scope.profileId],
+  );
+  const profileLevel = parseLevel(profile.rows[0]?.level);
+  const dailyGoal = Number(profile.rows[0]?.daily_goal ?? 8) || 8;
+  const count = Math.min(6, Math.max(3, Number(req.body?.count) || dailyGoal));
+  const requestedLevel = req.body?.level !== undefined ? parseLevel(req.body.level) : undefined;
+  const requestedTopic = parseTopic(req.body?.topic);
+  const cells = await loadCells(scope.profileId, scope.courseCode);
+  const focus = pickFocus(cells, profileLevel, requestedLevel, requestedTopic || undefined);
+
+  const known = await query<{ word: string }>(
+    "SELECT word FROM words WHERE profile_id = $1 AND course_code = $2",
+    [scope.profileId, scope.courseCode],
+  );
+  const knownSet = new Set(known.rows.map((row) => row.word.trim().toLowerCase()).filter(Boolean));
+
+  let suggestion;
+  try {
+    suggestion = await suggestWords({
+      courseCode: scope.courseCode,
+      nativeLang: scope.nativeLang,
+      level: focus.level,
+      topic: focus.topic,
+      knownWords: known.rows.map((row) => row.word),
+      profileId: scope.profileId,
+    });
+  } catch (error) {
+    const status = Number((error as { status?: number }).status) || 502;
+    res.status(status).json({
+      error: error instanceof Error ? error.message : "Could not suggest words",
+    });
+    return;
+  }
+
+  const fresh = suggestion.words.filter(
+    (item) => !item.alreadyKnown && !knownSet.has(item.word.trim().toLowerCase()),
+  );
+  const picked = [...fresh];
+
+  if (picked.length < count && focus.topic) {
+    try {
+      const extra = await suggestWords({
+        courseCode: scope.courseCode,
+        nativeLang: scope.nativeLang,
+        level: focus.level,
+        topic: "",
+        knownWords: [...known.rows.map((row) => row.word), ...picked.map((item) => item.word)],
+        profileId: scope.profileId,
+      });
+      for (const item of extra.words) {
+        if (picked.length >= count) break;
+        const key = item.word.trim().toLowerCase();
+        if (
+          !key ||
+          item.alreadyKnown ||
+          knownSet.has(key) ||
+          picked.some((row) => row.word.trim().toLowerCase() === key)
+        ) {
+          continue;
+        }
+        picked.push(item);
+      }
+    } catch {
+      // Keep the first batch if the wider suggest fails.
+    }
+  }
+
+  const created: Word[] = [];
+
+  for (const item of picked) {
+    const lemma = text(item.word);
+    if (!lemma) continue;
+    const key = lemma.toLowerCase();
+    if (knownSet.has(key)) continue;
+    knownSet.add(key);
+
+    const inserted = await query<WordRow>(
+      `INSERT INTO words (word, translation, definition, example, level, topic, source, notes, ipa, status, due_at, profile_id, course_code)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'New', NOW(), $10, $11)
+       RETURNING *`,
+      [
+        lemma,
+        text(item.translation),
+        "",
+        "",
+        focus.level,
+        text(item.topic) || focus.topic,
+        `Lesson ${focus.level}`,
+        "",
+        "",
+        scope.profileId,
+        scope.courseCode,
+      ],
+    );
+    created.push(mapWord(inserted.rows[0]));
+    if (created.length >= count) break;
+  }
+
+  res.json({
+    added: created.length,
+    words: created,
+    level: focus.level,
+    topic: focus.topic,
+    source: suggestion.source,
+  });
+}));
+
 wordsRouter.get("/due", wrap(async (req, res) => {
   const scope = await requireScope(req, res);
   if (!scope) return;
@@ -304,6 +434,57 @@ wordsRouter.get("/:id", wrap(async (req, res) => {
     return;
   }
   res.json(mapWord(word));
+}));
+
+wordsRouter.post("/import", wrap(async (req, res) => {
+  const scope = await requireScope(req, res);
+  if (!scope) return;
+
+  const items = Array.isArray(req.body?.words) ? req.body.words : [];
+  if (items.length > 500) {
+    res.status(400).json({ error: "Import at most 500 words at a time" });
+    return;
+  }
+
+  const existing = await query<{ word: string }>(
+    "SELECT word FROM words WHERE profile_id = $1 AND course_code = $2",
+    [scope.profileId, scope.courseCode],
+  );
+  const known = new Set(existing.rows.map((row) => row.word.trim().toLowerCase()).filter(Boolean));
+  const created: Word[] = [];
+  let skipped = 0;
+
+  for (const item of items as WordInput[]) {
+    const word = text(item?.word);
+    if (!word) continue;
+    const key = word.toLowerCase();
+    if (known.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    known.add(key);
+    const result = await query<WordRow>(
+      `INSERT INTO words (word, translation, definition, example, level, topic, source, notes, ipa, status, due_at, profile_id, course_code)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'New', NOW(), $10, $11)
+       RETURNING *`,
+      [
+        word,
+        text(item.translation),
+        text(item.definition),
+        text(item.example),
+        parseLevel(item.level),
+        text(item.topic),
+        text(item.source) || "Excel",
+        text(item.notes),
+        text(item.ipa),
+        scope.profileId,
+        scope.courseCode,
+      ],
+    );
+    created.push(mapWord(result.rows[0]));
+  }
+
+  res.json({ added: created.length, skipped, words: created });
 }));
 
 wordsRouter.post("/", wrap(async (req, res) => {

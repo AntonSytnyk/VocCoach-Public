@@ -52,6 +52,15 @@ export type AiStatus = {
   label: string;
 };
 
+export type Coverage = {
+  key: string;
+  total: number;
+  mastered: number;
+  due: number;
+  newWords: number;
+  hole: boolean;
+};
+
 export type Stats = {
   total: number;
   due: number;
@@ -61,6 +70,39 @@ export type Stats = {
   newWords: number;
   masteryPercent: number;
   weak: number;
+  levels: Coverage[];
+  topics: Coverage[];
+  focus: { level: CefrLevel; topic: string };
+};
+
+export type SharedWord = {
+  word: string;
+  translation: string;
+  definition: string;
+  example: string;
+  level: CefrLevel;
+  topic: string;
+  ipa: string;
+  alreadyKnown: boolean;
+};
+
+export type ShareDeck = {
+  token: string;
+  ownerName: string;
+  ownerLevel: CefrLevel;
+  mine: boolean;
+  courseCode: string;
+  courseName: string;
+  wordCount: number;
+  words: SharedWord[];
+};
+
+export type LessonResult = {
+  added: number;
+  words: Word[];
+  level: CefrLevel;
+  topic: string;
+  source: "ai" | "bank";
 };
 
 export type Profile = {
@@ -97,7 +139,7 @@ export type MistakeAttempt = {
   id: number;
   givenAnswer: string;
   expected: string;
-  exerciseType: "flashcard" | "choice" | "translation" | "gap";
+  exerciseType: "flashcard" | "choice" | "translation" | "gap" | "listen";
   prompt: string;
   rating: string;
   createdAt: string;
@@ -125,6 +167,12 @@ export type ExtractedWord = {
 export type ExtractResult = {
   words: ExtractedWord[];
   source: "ai" | "text";
+};
+
+export type ImportResult = {
+  added: number;
+  skipped: number;
+  words: Word[];
 };
 
 export type SuggestedWord = {

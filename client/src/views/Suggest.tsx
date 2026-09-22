@@ -6,9 +6,10 @@ import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
+import { VOCAB_TOPICS } from "../topics";
 import { CEFR_LEVELS, type CefrLevel, type SuggestedWord, type SuggestResult } from "../types";
 
-const TOPICS = ["", "work", "travel", "feelings", "everyday", "study", "news"] as const;
+const TOPICS = ["", ...VOCAB_TOPICS] as const;
 
 type RowStatus = "idle" | "adding" | "saved" | "error";
 

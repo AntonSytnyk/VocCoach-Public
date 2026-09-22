@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { downloadVocabExcel, parseVocabFile } from "../excel";
 import { useT } from "../i18n";
+import { useProfile } from "../profile";
+import { ShareBox } from "../ShareBox";
 import { SpeakButton } from "../speak";
 import { CEFR_LEVELS, type Word } from "../types";
 
@@ -18,18 +21,27 @@ function readView(): VocabView {
 
 export default function Vocabulary() {
   const { t } = useT();
+  const { current, refresh } = useProfile();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [words, setWords] = useState<Word[]>([]);
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [view, setView] = useState<VocabView>(readView);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     api
       .getWords()
-      .then(setWords)
-      .catch((err: Error) => setError(err.message));
-  }, []);
+      .then((list) => {
+        setWords(list);
+        setLoadError("");
+      })
+      .catch((err: Error) => setLoadError(err.message));
+  }, [current?.id, current?.courseCode]);
 
   function chooseView(next: VocabView) {
     setView(next);
@@ -54,11 +66,45 @@ export default function Vocabulary() {
   async function remove(id: number) {
     if (!window.confirm(t("vocab.confirmDelete"))) return;
     await api.deleteWord(id);
-    setWords((current) => current.filter((word) => word.id !== id));
+    setWords((currentWords) => currentWords.filter((word) => word.id !== id));
   }
 
-  if (error) {
-    return <div className="card empty">{error}</div>;
+  async function onExport() {
+    setError("");
+    setNotice("");
+    try {
+      const course = current?.courseCode || "en";
+      await downloadVocabExcel(words, `vocabulary-${course}.xlsx`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("vocab.exportError"));
+    }
+  }
+
+  async function onImport(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    setNotice("");
+    setImporting(true);
+    try {
+      const items = await parseVocabFile(await file.arrayBuffer(), current?.level ?? "B2");
+      if (!items.length) {
+        setError(t("vocab.importNone"));
+        return;
+      }
+      const result = await api.importWords(items);
+      setWords(await api.getWords());
+      await refresh();
+      setNotice(t("vocab.imported", { added: result.added, skipped: result.skipped }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("vocab.importError"));
+    } finally {
+      setImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  if (loadError) {
+    return <div className="card empty">{loadError}</div>;
   }
 
   return (
@@ -103,7 +149,31 @@ export default function Vocabulary() {
         <Link className="button" to="/suggest">
           {t("vocab.suggest")}
         </Link>
+        <button type="button" onClick={() => void onExport()}>
+          {t("vocab.export")}
+        </button>
+        <button type="button" disabled={importing} onClick={() => fileRef.current?.click()}>
+          {importing ? t("vocab.importing") : t("vocab.import")}
+        </button>
+        <button type="button" onClick={() => setSharing((open) => !open)}>
+          {t("share.copy")}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          hidden
+          onChange={(event) => void onImport(event.target.files?.[0])}
+        />
       </div>
+      {sharing ? (
+        <div className="card">
+          <h2>{t("share.boxTitle")}</h2>
+          <ShareBox />
+        </div>
+      ) : null}
+      {notice ? <p className="muted">{notice}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
       {filtered.length === 0 ? (
         <div className="card empty">{t("vocab.empty")}</div>
       ) : view === "table" ? (

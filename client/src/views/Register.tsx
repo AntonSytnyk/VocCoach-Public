@@ -6,12 +6,14 @@ import { useT } from "../i18n";
 import { type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
 import { PasswordField } from "../PasswordField";
+import { safeNext } from "../safeNext";
 
 export default function Register() {
   const { user, ready, register } = useAuth();
   const { t, lang, setUiLang } = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,7 +26,7 @@ export default function Register() {
     return <p className="muted auth-loading">{t("auth.loading")}</p>;
   }
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={next || "/"} replace />;
   }
 
   function pickNative(code: NativeLang) {
@@ -42,7 +44,7 @@ export default function Register() {
     setBusy(true);
     try {
       await register(name.trim(), email.trim(), password, nativeLang);
-      navigate("/");
+      navigate(next || "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.registerTitle"));
     } finally {
@@ -107,7 +109,8 @@ export default function Register() {
         </form>
         <GoogleButton nativeLang={nativeLang} from="register" />
         <p className="muted small auth-switch">
-          {t("auth.haveAccount")} <Link to="/login">{t("auth.signIn")}</Link>
+          {t("auth.haveAccount")}{" "}
+          <Link to={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>{t("auth.signIn")}</Link>
         </p>
       </div>
     </div>

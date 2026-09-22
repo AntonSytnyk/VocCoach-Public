@@ -4,12 +4,14 @@ import { useAuth } from "../auth";
 import { GoogleButton } from "../GoogleButton";
 import { useT } from "../i18n";
 import { PasswordField } from "../PasswordField";
+import { safeNext } from "../safeNext";
 
 export default function Login() {
   const { user, ready, login } = useAuth();
   const { t } = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(googleError(params.get("error"), t));
@@ -19,7 +21,7 @@ export default function Login() {
     return <p className="muted auth-loading">{t("auth.loading")}</p>;
   }
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={next || "/"} replace />;
   }
 
   async function onSubmit(event: FormEvent) {
@@ -28,7 +30,7 @@ export default function Login() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      navigate("/");
+      navigate(next || "/");
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       setError(message === "use_google" ? t("auth.useGoogle") : message || t("auth.signIn"));
@@ -73,7 +75,10 @@ export default function Login() {
         </form>
         <GoogleButton from="login" />
         <p className="muted small auth-switch">
-          {t("auth.newHere")} <Link to="/register">{t("auth.createAccount")}</Link>
+          {t("auth.newHere")}{" "}
+          <Link to={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}>
+            {t("auth.createAccount")}
+          </Link>
         </p>
       </div>
     </div>

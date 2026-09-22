@@ -16,7 +16,8 @@ export type SuggestResult = {
 };
 
 const LEVELS = CEFR_LEVELS;
-const TOPICS = ["work", "travel", "feelings", "everyday", "study", "news"] as const;
+export const SUGGEST_TOPICS = ["work", "travel", "feelings", "everyday", "study", "news"] as const;
+const TOPICS = SUGGEST_TOPICS;
 const MAX_WORDS = 12;
 const hits = new Map<number, number[]>();
 const recent = new Map<number, string[]>();

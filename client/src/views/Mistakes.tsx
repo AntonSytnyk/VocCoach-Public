@@ -3,14 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
 import { Pronounce } from "../speak";
-import type { MistakeAttempt, MistakeList, WeakWord } from "../types";
-
-const TYPE_LABEL: Record<MistakeAttempt["exerciseType"], string> = {
-  flashcard: "Flashcard",
-  choice: "Multiple choice",
-  translation: "Translation",
-  gap: "Gap fill",
-};
+import type { MistakeList, WeakWord } from "../types";
 
 export default function Mistakes() {
   const { t } = useT();
@@ -132,7 +125,7 @@ export default function Mistakes() {
                         </p>
                       )}
                       <p className="muted small">
-                        {TYPE_LABEL[attempt.exerciseType]}
+                        {t(`practice.${attempt.exerciseType}`)}
                         {attempt.prompt ? ` · ${clip(attempt.prompt, 80)}` : ""}
                       </p>
                     </div>

@@ -71,6 +71,29 @@ export async function createSessionToken(userId: number) {
   return token;
 }
 
+export async function optionalAuth(req: Request, res: Response, next: NextFunction) {
+  const token = readCookie(req, SESSION_COOKIE);
+  if (!token) {
+    next();
+    return;
+  }
+
+  const found = await query<{ user_id: number; name: string; email: string }>(
+    `SELECT s.user_id, u.name, u.email
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token = $1 AND s.expires_at > NOW()`,
+    [token],
+  );
+  const row = found.rows[0];
+  if (row) {
+    req.userId = row.user_id;
+    req.userName = row.name;
+    req.userEmail = row.email;
+  }
+  next();
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = readCookie(req, SESSION_COOKIE);
   if (!token) {

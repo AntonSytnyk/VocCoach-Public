@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { detectBrowserLang, parseNativeLang, type NativeLang } from "./languages";
 import { useProfile } from "./profile";
 
-const STORAGE_KEY = "vc_ui_lang_v2";
+const GUEST_LANG_KEYS = ["vc_ui_lang_v2", "vc_ui_lang"];
 
 type Vars = Record<string, string | number>;
 
@@ -70,6 +70,21 @@ const EN: Record<string, string> = {
   "dash.suggest": "Suggest words",
   "dash.errors": "Error review",
   "dash.loading": "Loading dashboard…",
+  "dash.lessonEyebrow": "Today",
+  "dash.lesson": "Today’s lesson",
+  "dash.lessonHint": "{n} new {level} words from Suggest, topic: {topic}. Straight into the deck and practice.",
+  "dash.lessonStart": "Start lesson ({n})",
+  "dash.lessonContinue": "Continue lesson ({n})",
+  "dash.lessonMore": "Another {n} words",
+  "dash.lessonBusy": "Picking words…",
+  "dash.lessonNone": "No new words for this hole. Try another level or topic.",
+  "dash.lessonError": "Could not start the lesson.",
+  "dash.lessonEmpty": "No words in this lesson.",
+  "dash.lessonEmptyHint": "Start today’s lesson from the dashboard.",
+  "dash.levels": "Levels",
+  "dash.topics": "Topics",
+  "dash.progressHint": "Empty bars are holes. Tap one to fill it.",
+  "dash.hole": "hole",
   "vocab.eyebrow": "Library",
   "vocab.title": "My Vocabulary",
   "vocab.search": "Search words…",
@@ -77,6 +92,13 @@ const EN: Record<string, string> = {
   "vocab.add": "＋ Add word",
   "vocab.fromText": "From text",
   "vocab.suggest": "Suggest",
+  "vocab.export": "Export Excel",
+  "vocab.import": "Import Excel",
+  "vocab.importing": "Importing…",
+  "vocab.imported": "Added {added}, skipped {skipped} already in the deck.",
+  "vocab.importNone": "No words found in this file.",
+  "vocab.importError": "Could not read this file. Use .xlsx or .csv.",
+  "vocab.exportError": "Could not export Excel.",
   "vocab.empty": "No words found.",
   "vocab.delete": "Delete",
   "vocab.confirmDelete": "Delete this word?",
@@ -127,8 +149,14 @@ const EN: Record<string, string> = {
   "practice.translationHint": "Read the translation and type the word.",
   "practice.gap": "Gap fill",
   "practice.gapHint": "Restore the missing word in a natural sentence.",
+  "practice.listen": "Listening",
+  "practice.listenHint": "Hear the word or a sentence, then type what you heard.",
+  "practice.listenWord": "Listen and type the word.",
+  "practice.listenSentence": "Listen to the sentence and type the word.",
+  "practice.replay": "Play again",
+  "practice.typeWord": "Type the word",
   "practice.mixed": "Mixed",
-  "practice.mixedHint": "Rotate choice, translation, gap fill and flashcards.",
+  "practice.mixedHint": "Rotate choice, translation, listening, gap fill and flashcards.",
   "practice.again": "❌ Again",
   "practice.hard": "😐 Hard",
   "practice.good": "🙂 Good",
@@ -172,6 +200,7 @@ const EN: Record<string, string> = {
   "suggest.topics.everyday": "Everyday",
   "suggest.topics.study": "Study",
   "suggest.topics.news": "News",
+  "suggest.topics.other": "Other",
   "courses.eyebrow": "Languages",
   "courses.title": "I want to learn…",
   "courses.yours": "Your courses",
@@ -193,6 +222,24 @@ const EN: Record<string, string> = {
   "profiles.photo": "Photo",
   "profiles.words": "Words",
   "profiles.goalN": "{n} / day",
+  "share.boxTitle": "Share with a friend",
+  "share.hint": "Send this link. Your friend can copy words they don't have yet.",
+  "share.copy": "Copy share link",
+  "share.copied": "Link copied",
+  "share.creating": "Creating link…",
+  "share.rotate": "New link",
+  "share.copyError": "Could not copy the link.",
+  "share.error": "Could not share this deck.",
+  "share.eyebrow": "Shared deck",
+  "share.title": "{name}’s words",
+  "share.count": "{n} words",
+  "share.mine": "This is your own link. Open it as a friend to add words to another profile.",
+  "share.login": "Sign in to add these words",
+  "share.add": "Add {n} new words",
+  "share.adding": "Adding…",
+  "share.imported": "Added {added}, skipped {skipped} already in your deck.",
+  "share.already": "Already in your deck",
+  "share.empty": "This deck has no words yet.",
 };
 
 const RU: Record<string, string> = {
@@ -259,6 +306,21 @@ const RU: Record<string, string> = {
   "dash.suggest": "Подбери слова",
   "dash.errors": "Разбор ошибок",
   "dash.loading": "Загрузка…",
+  "dash.lessonEyebrow": "Сегодня",
+  "dash.lesson": "Урок на сегодня",
+  "dash.lessonHint": "{n} новых слов с Подбора, {level} · {topic}. Сразу в колоду и в практику.",
+  "dash.lessonStart": "Начать урок ({n})",
+  "dash.lessonContinue": "Продолжить урок ({n})",
+  "dash.lessonMore": "Ещё {n} слов",
+  "dash.lessonBusy": "Подбираем слова…",
+  "dash.lessonNone": "Для этой дыры новых слов нет. Выбери другой уровень или тему.",
+  "dash.lessonError": "Не удалось начать урок.",
+  "dash.lessonEmpty": "В этом уроке нет слов.",
+  "dash.lessonEmptyHint": "Начни урок на сегодня с главной.",
+  "dash.levels": "Уровни",
+  "dash.topics": "Темы",
+  "dash.progressHint": "Пустые полоски — дыры. Нажми, чтобы закрыть.",
+  "dash.hole": "дыра",
   "vocab.eyebrow": "Библиотека",
   "vocab.title": "Мой словарь",
   "vocab.search": "Поиск слов…",
@@ -266,6 +328,13 @@ const RU: Record<string, string> = {
   "vocab.add": "＋ Слово",
   "vocab.fromText": "Из текста",
   "vocab.suggest": "Подбор",
+  "vocab.export": "Экспорт в Excel",
+  "vocab.import": "Импорт из Excel",
+  "vocab.importing": "Импортируем…",
+  "vocab.imported": "Добавлено {added}, пропущено {skipped} уже в словаре.",
+  "vocab.importNone": "В файле не нашлось слов.",
+  "vocab.importError": "Не удалось прочитать файл. Нужен .xlsx или .csv.",
+  "vocab.exportError": "Не удалось экспортировать Excel.",
   "vocab.empty": "Слов не найдено.",
   "vocab.delete": "Удалить",
   "vocab.confirmDelete": "Удалить это слово?",
@@ -316,8 +385,14 @@ const RU: Record<string, string> = {
   "practice.translationHint": "Читаешь перевод и пишешь слово.",
   "practice.gap": "Пропуск",
   "practice.gapHint": "Вставь слово в предложение.",
+  "practice.listen": "Аудирование",
+  "practice.listenHint": "Слушаешь слово или предложение и пишешь, что услышал.",
+  "practice.listenWord": "Слушай и напиши слово.",
+  "practice.listenSentence": "Слушай предложение и напиши слово.",
+  "practice.replay": "Ещё раз",
+  "practice.typeWord": "Введи слово",
   "practice.mixed": "Микс",
-  "practice.mixedHint": "Варианты, перевод, пропуск и карточки по очереди.",
+  "practice.mixedHint": "Варианты, перевод, аудирование, пропуск и карточки по очереди.",
   "practice.again": "❌ Снова",
   "practice.hard": "😐 Трудно",
   "practice.good": "🙂 Хорошо",
@@ -361,6 +436,7 @@ const RU: Record<string, string> = {
   "suggest.topics.everyday": "Быт",
   "suggest.topics.study": "Учёба",
   "suggest.topics.news": "Новости",
+  "suggest.topics.other": "Другое",
   "courses.eyebrow": "Языки",
   "courses.title": "Хочу учить…",
   "courses.yours": "Твои курсы",
@@ -382,6 +458,24 @@ const RU: Record<string, string> = {
   "profiles.photo": "Фото",
   "profiles.words": "Слова",
   "profiles.goalN": "{n} / день",
+  "share.boxTitle": "Поделиться с другом",
+  "share.hint": "Отправь ссылку. Друг заберёт слова, которых у него ещё нет.",
+  "share.copy": "Скопировать ссылку",
+  "share.copied": "Ссылка скопирована",
+  "share.creating": "Создаём ссылку…",
+  "share.rotate": "Новая ссылка",
+  "share.copyError": "Не удалось скопировать ссылку.",
+  "share.error": "Не удалось поделиться словарём.",
+  "share.eyebrow": "Общий словарь",
+  "share.title": "Слова: {name}",
+  "share.count": "{n} слов",
+  "share.mine": "Это твоя ссылка. Открой её у друга, чтобы он забрал слова к себе.",
+  "share.login": "Войди, чтобы добавить слова",
+  "share.add": "Добавить {n} новых слов",
+  "share.adding": "Добавляем…",
+  "share.imported": "Добавлено {added}, пропущено {skipped} уже в словаре.",
+  "share.already": "Уже в твоём словаре",
+  "share.empty": "В этом словаре пока нет слов.",
 };
 
 const UK: Record<string, string> = {
@@ -446,11 +540,33 @@ const UK: Record<string, string> = {
   "dash.fromText": "З тексту",
   "dash.suggest": "Добери слова",
   "dash.errors": "Розбір помилок",
+  "dash.lessonEyebrow": "Сьогодні",
+  "dash.lesson": "Урок на сьогодні",
+  "dash.lessonHint": "{n} нових слів з Добору, {level} · {topic}. Одразу в колоду і в практику.",
+  "dash.lessonStart": "Почати урок ({n})",
+  "dash.lessonContinue": "Продовжити урок ({n})",
+  "dash.lessonMore": "Ще {n} слів",
+  "dash.lessonBusy": "Добір слів…",
+  "dash.lessonNone": "Для цієї діри нових слів немає. Обери інший рівень або тему.",
+  "dash.lessonError": "Не вдалося почати урок.",
+  "dash.lessonEmpty": "У цьому уроці немає слів.",
+  "dash.lessonEmptyHint": "Почни урок на сьогодні з головної.",
+  "dash.levels": "Рівні",
+  "dash.topics": "Теми",
+  "dash.progressHint": "Порожні смужки — діри. Натисни, щоб закрити.",
+  "dash.hole": "діра",
   "vocab.eyebrow": "Бібліотека",
   "vocab.title": "Мій словник",
   "vocab.search": "Пошук слів…",
   "vocab.allLevels": "Усі рівні",
   "vocab.suggest": "Добір",
+  "vocab.export": "Експорт у Excel",
+  "vocab.import": "Імпорт з Excel",
+  "vocab.importing": "Імпортуємо…",
+  "vocab.imported": "Додано {added}, пропущено {skipped} уже в словнику.",
+  "vocab.importNone": "У файлі не знайшлося слів.",
+  "vocab.importError": "Не вдалося прочитати файл. Потрібен .xlsx або .csv.",
+  "vocab.exportError": "Не вдалося експортувати Excel.",
   "vocab.empty": "Слів не знайдено.",
   "vocab.delete": "Видалити",
   "vocab.confirmDelete": "Видалити це слово?",
@@ -485,6 +601,12 @@ const UK: Record<string, string> = {
   "practice.reveal": "Показати відповідь",
   "practice.check": "Перевірити",
   "practice.correct": "Правильно.",
+  "practice.listen": "Аудіювання",
+  "practice.listenHint": "Слухаєш слово або речення і пишеш, що почув.",
+  "practice.listenWord": "Слухай і напиши слово.",
+  "practice.listenSentence": "Слухай речення і напиши слово.",
+  "practice.replay": "Ще раз",
+  "practice.typeWord": "Введи слово",
   "practice.left": "Залишилось {n}",
   "mistakes.eyebrow": "Розбір помилок",
   "mistakes.title": "Помилки",
@@ -505,6 +627,13 @@ const UK: Record<string, string> = {
   "profiles.photo": "Фото",
   "profiles.words": "Слова",
   "profiles.goalN": "{n} / день",
+  "share.boxTitle": "Поділитися з другом",
+  "share.hint": "Надішли посилання. Друг забере слова, яких у нього ще немає.",
+  "share.copy": "Скопіювати посилання",
+  "share.title": "Слова: {name}",
+  "share.login": "Увійди, щоб додати слова",
+  "share.add": "Додати {n} нових слів",
+  "share.already": "Уже в твоєму словнику",
 };
 
 const PL: Record<string, string> = {
@@ -571,6 +700,21 @@ const PL: Record<string, string> = {
   "dash.suggest": "Dobierz słowa",
   "dash.errors": "Rozbiór błędów",
   "dash.loading": "Ładowanie…",
+  "dash.lessonEyebrow": "Dziś",
+  "dash.lesson": "Lekcja na dziś",
+  "dash.lessonHint": "{n} nowych słów z Doboru, {level} · {topic}. Od razu do talii i do ćwiczeń.",
+  "dash.lessonStart": "Zacznij lekcję ({n})",
+  "dash.lessonContinue": "Kontynuuj lekcję ({n})",
+  "dash.lessonMore": "Jeszcze {n} słów",
+  "dash.lessonBusy": "Dobieram słowa…",
+  "dash.lessonNone": "Brak nowych słów na tę lukę. Wybierz inny poziom lub temat.",
+  "dash.lessonError": "Nie udało się zacząć lekcji.",
+  "dash.lessonEmpty": "W tej lekcji nie ma słów.",
+  "dash.lessonEmptyHint": "Zacznij lekcję na dziś z pulpitu.",
+  "dash.levels": "Poziomy",
+  "dash.topics": "Tematy",
+  "dash.progressHint": "Puste paski to luki. Kliknij, żeby je zapełnić.",
+  "dash.hole": "luka",
   "vocab.eyebrow": "Biblioteka",
   "vocab.title": "Mój słownik",
   "vocab.search": "Szukaj słów…",
@@ -578,6 +722,13 @@ const PL: Record<string, string> = {
   "vocab.add": "＋ Słowo",
   "vocab.fromText": "Z tekstu",
   "vocab.suggest": "Dobór",
+  "vocab.export": "Eksport do Excel",
+  "vocab.import": "Import z Excel",
+  "vocab.importing": "Importuję…",
+  "vocab.imported": "Dodano {added}, pominięto {skipped} już w słowniku.",
+  "vocab.importNone": "W pliku nie znaleziono słów.",
+  "vocab.importError": "Nie udało się odczytać pliku. Potrzebny .xlsx lub .csv.",
+  "vocab.exportError": "Nie udało się wyeksportować do Excel.",
   "vocab.empty": "Brak słów.",
   "vocab.delete": "Usuń",
   "vocab.confirmDelete": "Usunąć to słowo?",
@@ -628,8 +779,14 @@ const PL: Record<string, string> = {
   "practice.translationHint": "Czytasz tłumaczenie i wpisujesz słowo.",
   "practice.gap": "Luka",
   "practice.gapHint": "Uzupełnij słowo w zdaniu.",
+  "practice.listen": "Słuchanie",
+  "practice.listenHint": "Słuchasz słowa albo zdania i wpisujesz, co usłyszałeś.",
+  "practice.listenWord": "Posłuchaj i wpisz słowo.",
+  "practice.listenSentence": "Posłuchaj zdania i wpisz słowo.",
+  "practice.replay": "Jeszcze raz",
+  "practice.typeWord": "Wpisz słowo",
   "practice.mixed": "Mix",
-  "practice.mixedHint": "Wybór, tłumaczenie, luka i fiszki na zmianę.",
+  "practice.mixedHint": "Wybór, tłumaczenie, słuchanie, luka i fiszki na zmianę.",
   "practice.again": "❌ Jeszcze raz",
   "practice.hard": "😐 Trudne",
   "practice.good": "🙂 Dobrze",
@@ -673,6 +830,7 @@ const PL: Record<string, string> = {
   "suggest.topics.everyday": "Codzienność",
   "suggest.topics.study": "Nauka",
   "suggest.topics.news": "Wiadomości",
+  "suggest.topics.other": "Inne",
   "courses.eyebrow": "Języki",
   "courses.title": "Chcę się uczyć…",
   "courses.yours": "Twoje kursy",
@@ -694,6 +852,24 @@ const PL: Record<string, string> = {
   "profiles.photo": "Zdjęcie",
   "profiles.words": "Słowa",
   "profiles.goalN": "{n} / dzień",
+  "share.boxTitle": "Udostępnij znajomemu",
+  "share.hint": "Wyślij link. Znajomy skopiuje słowa, których jeszcze nie ma.",
+  "share.copy": "Kopiuj link",
+  "share.copied": "Skopiowano",
+  "share.creating": "Tworzę link…",
+  "share.rotate": "Nowy link",
+  "share.copyError": "Nie udało się skopiować linku.",
+  "share.error": "Nie udało się udostępnić słownika.",
+  "share.eyebrow": "Wspólny słownik",
+  "share.title": "Słowa: {name}",
+  "share.count": "{n} słów",
+  "share.mine": "To twój link. Otwórz go u znajomego, żeby dodał słowa do siebie.",
+  "share.login": "Zaloguj się, aby dodać słowa",
+  "share.add": "Dodaj {n} nowych słów",
+  "share.adding": "Dodaję…",
+  "share.imported": "Dodano {added}, pominięto {skipped} już w słowniku.",
+  "share.already": "Już w twoim słowniku",
+  "share.empty": "W tym słowniku nie ma jeszcze słów.",
 };
 
 const DICT: Record<NativeLang, Record<string, string>> = {
@@ -716,19 +892,24 @@ type I18nValue = {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
-function readGuestLang(): NativeLang {
+function forgetStoredGuestLang() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) return parseNativeLang(stored, detectBrowserLang());
-    return detectBrowserLang();
+    for (const key of GUEST_LANG_KEYS) localStorage.removeItem(key);
   } catch {
-    return detectBrowserLang();
+    /* ignore private-mode storage */
   }
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { current } = useProfile();
-  const [guestLang, setGuestLang] = useState<NativeLang>(readGuestLang);
+  const [guestLang, setGuestLang] = useState<NativeLang>(detectBrowserLang);
+
+  useEffect(() => {
+    forgetStoredGuestLang();
+    const syncGuest = () => setGuestLang(detectBrowserLang());
+    window.addEventListener("languagechange", syncGuest);
+    return () => window.removeEventListener("languagechange", syncGuest);
+  }, []);
 
   const lang = current?.nativeLang
     ? parseNativeLang(current.nativeLang, detectBrowserLang())
@@ -746,7 +927,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         return fill(table[key] || EN[key] || key, vars);
       },
       setUiLang(next) {
-        localStorage.setItem(STORAGE_KEY, next);
         setGuestLang(next);
       },
     }),

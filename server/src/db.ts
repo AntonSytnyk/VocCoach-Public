@@ -94,6 +94,15 @@ async function migrate(query: QueryFn) {
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT");
   await query("CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_idx ON users (google_id) WHERE google_id IS NOT NULL");
   await query(`
+    CREATE TABLE IF NOT EXISTS shares (
+      token TEXT PRIMARY KEY,
+      profile_id INTEGER NOT NULL,
+      course_code TEXT NOT NULL DEFAULT 'en',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await query("CREATE UNIQUE INDEX IF NOT EXISTS shares_profile_course_idx ON shares (profile_id, course_code)");
+  await query(`
     CREATE TABLE IF NOT EXISTS mistakes (
       id SERIAL PRIMARY KEY,
       profile_id INTEGER NOT NULL,

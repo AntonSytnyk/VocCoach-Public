@@ -14,12 +14,7 @@ export function parseNativeLang(value: unknown, fallback: NativeLang = "en"): Na
 
 export function detectBrowserLang(fallback: NativeLang = "en"): NativeLang {
   if (typeof navigator === "undefined") return fallback;
-  const candidates = [...(navigator.languages ?? []), navigator.language];
-  for (const raw of candidates) {
-    const short = String(raw ?? "").trim().toLowerCase().split(/[-_]/)[0];
-    if (NATIVE_LANGS.some((item) => item.code === short)) return short as NativeLang;
-  }
-  return fallback;
+  return parseNativeLang(navigator.language || navigator.languages?.[0], fallback);
 }
 
 export function nativeLangMeta(code?: string) {

@@ -254,6 +254,7 @@ profilesRouter.delete(
       return;
     }
 
+    await query("DELETE FROM shares WHERE profile_id = $1", [req.params.id]);
     await query("DELETE FROM mistakes WHERE profile_id = $1", [req.params.id]);
     await query("DELETE FROM words WHERE profile_id = $1", [req.params.id]);
     await query("DELETE FROM profile_courses WHERE profile_id = $1", [req.params.id]);

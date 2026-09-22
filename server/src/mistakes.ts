@@ -1,7 +1,7 @@
 import { query } from "./db.js";
 import type { CefrLevel, Word, WordStatus } from "./types.js";
 
-const EXERCISE_TYPES = ["flashcard", "choice", "translation", "gap"] as const;
+const EXERCISE_TYPES = ["flashcard", "choice", "translation", "gap", "listen"] as const;
 export type ExerciseType = (typeof EXERCISE_TYPES)[number];
 
 export type MistakeAttempt = {

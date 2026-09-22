@@ -9,6 +9,7 @@ import { authRouter } from "./auth.js";
 import { coursesRouter } from "./courses.js";
 import { profilesRouter } from "./profiles.js";
 import { wordsRouter } from "./routes.js";
+import { sharesRouter } from "./shares.js";
 
 loadEnv();
 
@@ -28,6 +29,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/profiles", profilesRouter);
 app.use("/api/courses", coursesRouter);
 app.use("/api/words", wordsRouter);
+app.use("/api/shares", sharesRouter);
 
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));

@@ -11,6 +11,7 @@ import Practice from "./views/Practice";
 import Profiles from "./views/Profiles";
 import Register from "./views/Register";
 import Suggest from "./views/Suggest";
+import Share from "./views/Share";
 import Vocabulary from "./views/Vocabulary";
 import WordForm from "./views/WordForm";
 
@@ -31,6 +32,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/share/:token" element={<Share />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />

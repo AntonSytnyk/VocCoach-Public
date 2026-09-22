@@ -1,8 +1,8 @@
 import type { Word } from "../types";
 import { courseLanguage } from "../courses";
 
-export type ExerciseType = "flashcard" | "choice" | "translation" | "gap";
-export type PracticeMode = ExerciseType | "mixed" | "weak";
+export type ExerciseType = "flashcard" | "choice" | "translation" | "gap" | "listen";
+export type PracticeMode = ExerciseType | "mixed" | "weak" | "lesson";
 
 export type Exercise = {
   word: Word;
@@ -10,6 +10,7 @@ export type Exercise = {
   prompt: string;
   promptLabel: string;
   choices?: string[];
+  audio?: string;
 };
 
 export const PRACTICE_MODES: { id: PracticeMode; title: string; blurb: string }[] = [
@@ -17,7 +18,8 @@ export const PRACTICE_MODES: { id: PracticeMode; title: string; blurb: string }[
   { id: "choice", title: "Multiple choice", blurb: "Pick the word that matches the definition." },
   { id: "translation", title: "Translation", blurb: "Read the translation and type the word." },
   { id: "gap", title: "Gap fill", blurb: "Restore the missing word in a natural sentence." },
-  { id: "mixed", title: "Mixed", blurb: "Rotate choice, translation, gap fill and flashcards." },
+  { id: "listen", title: "Listening", blurb: "Hear the word or sentence, then type what you heard." },
+  { id: "mixed", title: "Mixed", blurb: "Rotate choice, translation, listening, gap fill and flashcards." },
 ];
 
 const FALLBACK_DISTRACTORS: Record<string, string[]> = {
@@ -57,10 +59,10 @@ const FALLBACK_DISTRACTORS: Record<string, string[]> = {
   ],
 };
 
-const MIX_ORDER: ExerciseType[] = ["choice", "translation", "gap", "flashcard"];
+const MIX_ORDER: ExerciseType[] = ["choice", "translation", "listen", "gap", "flashcard"];
 
 export function isPracticeMode(value: string | null): value is PracticeMode {
-  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak";
+  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak" || value === "lesson";
 }
 
 export function answersMatch(input: string, expected: string) {
@@ -74,10 +76,10 @@ export function answersMatch(input: string, expected: string) {
 export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): Exercise[] {
   return due
     .map((word, index) => {
-      if (mode === "mixed" || mode === "weak") {
+      if (mode === "mixed" || mode === "weak" || mode === "lesson") {
         return firstAvailable(word, library, rotate(MIX_ORDER, index));
       }
-      if (mode === "gap" || mode === "translation") {
+      if (mode === "gap" || mode === "translation" || mode === "listen") {
         return buildExercise(mode, word, library);
       }
       return buildExercise(mode, word, library) ?? buildExercise("flashcard", word, library);
@@ -131,6 +133,22 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       promptLabel: word.translation
         ? `Type the ${courseLanguage(word.courseCode)} word`
         : "Type the word that matches this definition",
+    };
+  }
+
+  if (type === "listen") {
+    const lemma = word.word.trim();
+    if (!lemma) return null;
+    const sentence = word.example.trim();
+    const inSentence = Boolean(sentence && blankExample(sentence, lemma));
+    return {
+      word,
+      type,
+      prompt: inSentence ? blankExample(sentence, lemma) || "" : "",
+      promptLabel: inSentence
+        ? "Listen to the sentence and type the word"
+        : "Listen and type the word",
+      audio: inSentence ? sentence : lemma,
     };
   }
 
