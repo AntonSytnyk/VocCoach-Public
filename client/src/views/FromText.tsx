@@ -19,6 +19,10 @@ type Row = ExtractedWord & {
   selected: boolean;
   status: RowStatus;
   message: string;
+  definition?: string;
+  example?: string;
+  ipa?: string;
+  wordId?: number;
 };
 
 export default function FromText() {
@@ -95,7 +99,7 @@ export default function FromText() {
       } catch {
         // Keep the extracted translation if context lookup fails.
       }
-      await api.createWord({
+      const created = await api.createWord({
         word: target.word,
         translation,
         definition,
@@ -110,7 +114,17 @@ export default function FromText() {
         (current) =>
           current?.map((row) =>
             row.word === target.word
-              ? { ...row, selected: false, status: "saved", message: "Added to your deck" }
+              ? {
+                  ...row,
+                  translation: created.translation || translation,
+                  definition: created.definition || definition,
+                  example: created.example || example,
+                  ipa: created.ipa || ipa,
+                  wordId: created.id,
+                  selected: false,
+                  status: "saved",
+                  message: t("suggest.added"),
+                }
               : row,
           ) ?? null,
       );
@@ -211,16 +225,29 @@ export default function FromText() {
                     </label>
                     <SpeakButton text={row.word} courseCode={current?.courseCode} />
                     {row.excerpt ? <p className="extract-excerpt">{row.excerpt}</p> : null}
-                    <p className="muted small">
+                    {row.ipa || row.definition || row.example ? (
+                      <div className="extract-context">
+                        {row.ipa ? <p className="ipa">{row.ipa}</p> : null}
+                        {row.definition ? <p className="extract-definition">{row.definition}</p> : null}
+                        {row.example ? <p className="extract-excerpt">{row.example}</p> : null}
+                      </div>
+                    ) : null}
+                    <p className={row.status === "error" ? "error small" : "muted small"}>
                       {row.alreadyKnown
-                        ? "Already in your deck"
+                        ? t("suggest.already")
                         : row.status === "saved"
                           ? row.message
                           : row.status === "error"
                             ? row.message
                             : row.status === "adding"
-                              ? "Adding with context…"
-                              : "Not in your deck yet"}
+                              ? t("suggest.adding")
+                              : t("suggest.fresh")}
+                      {row.status === "saved" && row.wordId ? (
+                        <>
+                          {" "}
+                          <Link to={`/words/${row.wordId}`}>{t("vocab.edit")}</Link>
+                        </>
+                      ) : null}
                     </p>
                     {!row.alreadyKnown && row.status !== "saved" ? (
                       <div className="form-actions">

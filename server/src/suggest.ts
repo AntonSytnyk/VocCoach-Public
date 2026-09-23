@@ -37,6 +37,11 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "teacher", topic: "study" },
       { word: "shop", topic: "everyday" },
       { word: "bus", topic: "travel" },
+      { word: "train", topic: "travel" },
+      { word: "taxi", topic: "travel" },
+      { word: "hotel", topic: "travel" },
+      { word: "map", topic: "travel" },
+      { word: "plane", topic: "travel" },
       { word: "hungry", topic: "feelings" },
       { word: "tired", topic: "feelings" },
       { word: "please", topic: "everyday" },
@@ -55,6 +60,10 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "neighbour", topic: "everyday" },
       { word: "recipe", topic: "everyday" },
       { word: "traffic", topic: "travel" },
+      { word: "station", topic: "travel" },
+      { word: "trip", topic: "travel" },
+      { word: "tourist", topic: "travel" },
+      { word: "platform", topic: "travel" },
       { word: "interview", topic: "work" },
       { word: "homework", topic: "study" },
       { word: "appointment", topic: "everyday" },
@@ -62,6 +71,12 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
     B1: [
       { word: "notice", topic: "everyday" },
       { word: "delay", topic: "travel" },
+      { word: "journey", topic: "travel" },
+      { word: "departure", topic: "travel" },
+      { word: "arrival", topic: "travel" },
+      { word: "destination", topic: "travel" },
+      { word: "sightseeing", topic: "travel" },
+      { word: "accommodation", topic: "travel" },
       { word: "decide", topic: "everyday" },
       { word: "improve", topic: "study" },
       { word: "agree", topic: "work" },
@@ -90,6 +105,12 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "compromise", topic: "work" },
       { word: "reliable", topic: "everyday" },
       { word: "itinerary", topic: "travel" },
+      { word: "layover", topic: "travel" },
+      { word: "boarding", topic: "travel" },
+      { word: "souvenir", topic: "travel" },
+      { word: "detour", topic: "travel" },
+      { word: "jetlag", topic: "travel" },
+      { word: "reservation", topic: "travel" },
     ],
     C1: [
       { word: "mitigate", topic: "work" },
@@ -105,6 +126,10 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "accountability", topic: "work" },
       { word: "apprehension", topic: "feelings" },
       { word: "itinerant", topic: "travel" },
+      { word: "stopover", topic: "travel" },
+      { word: "hospitality", topic: "travel" },
+      { word: "transit", topic: "travel" },
+      { word: "scenic", topic: "travel" },
       { word: "curriculum", topic: "study" },
     ],
     C2: [
@@ -122,6 +147,9 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "perspicacious", topic: "study" },
       { word: "perfunctory", topic: "work" },
       { word: "reimbursement", topic: "work" },
+      { word: "sojourn", topic: "travel" },
+      { word: "embark", topic: "travel" },
+      { word: "customs", topic: "travel" },
     ],
   },
   pl: {
@@ -135,6 +163,11 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "nauczyciel", topic: "study" },
       { word: "sklep", topic: "everyday" },
       { word: "autobus", topic: "travel" },
+      { word: "pociąg", topic: "travel" },
+      { word: "taxi", topic: "travel" },
+      { word: "hotel", topic: "travel" },
+      { word: "mapa", topic: "travel" },
+      { word: "samolot", topic: "travel" },
       { word: "głodny", topic: "feelings" },
       { word: "zmęczony", topic: "feelings" },
       { word: "proszę", topic: "everyday" },
@@ -153,6 +186,10 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "sąsiad", topic: "everyday" },
       { word: "przepis", topic: "everyday" },
       { word: "ruch", topic: "travel" },
+      { word: "dworzec", topic: "travel" },
+      { word: "wycieczka", topic: "travel" },
+      { word: "turysta", topic: "travel" },
+      { word: "peron", topic: "travel" },
       { word: "rozmowa kwalifikacyjna", topic: "work" },
       { word: "praca domowa", topic: "study" },
       { word: "wizyta", topic: "everyday" },
@@ -160,6 +197,12 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
     B1: [
       { word: "zauważyć", topic: "everyday" },
       { word: "opóźnienie", topic: "travel" },
+      { word: "podróż", topic: "travel" },
+      { word: "odjazd", topic: "travel" },
+      { word: "przylot", topic: "travel" },
+      { word: "zwiedzanie", topic: "travel" },
+      { word: "nocleg", topic: "travel" },
+      { word: "granica", topic: "travel" },
       { word: "decyzja", topic: "everyday" },
       { word: "poprawić", topic: "study" },
       { word: "zgadzać się", topic: "work" },
@@ -187,6 +230,12 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "kompromis", topic: "work" },
       { word: "termin", topic: "work" },
       { word: "plan podróży", topic: "travel" },
+      { word: "przesiadka", topic: "travel" },
+      { word: "pamiątka", topic: "travel" },
+      { word: "objazd", topic: "travel" },
+      { word: "rezerwacja", topic: "travel" },
+      { word: "odprawa", topic: "travel" },
+      { word: "krajobraz", topic: "travel" },
       { word: "wynik", topic: "work" },
     ],
     C1: [
@@ -204,6 +253,12 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "konsekwencja", topic: "news" },
       { word: "program nauczania", topic: "study" },
       { word: "wyrazić", topic: "study" },
+      { word: "gościnność", topic: "travel" },
+      { word: "wyprawa", topic: "travel" },
+      { word: "tranzyt", topic: "travel" },
+      { word: "malowniczy", topic: "travel" },
+      { word: "przewodnik", topic: "travel" },
+      { word: "szlak", topic: "travel" },
     ],
     C2: [
       { word: "wszechobecny", topic: "news" },
@@ -220,6 +275,10 @@ const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
       { word: "mimo to", topic: "study" },
       { word: "przesłanka", topic: "study" },
       { word: "rozliczenie", topic: "work" },
+      { word: "rejs", topic: "travel" },
+      { word: "wędrówka", topic: "travel" },
+      { word: "pobyt", topic: "travel" },
+      { word: "bezdroża", topic: "travel" },
     ],
   },
 };
@@ -274,7 +333,8 @@ export async function suggestWords(input: {
   for (const attempt of attempts) {
     try {
       const words = finalize(await attempt(), known, topic);
-      if (words.filter((item) => !item.alreadyKnown).length >= 6) {
+      const need = topic ? 4 : 6;
+      if (words.filter((item) => !item.alreadyKnown).length >= need) {
         remember(input.profileId, words);
         return { words, level, topic, source: "ai" };
       }
@@ -301,11 +361,13 @@ function finalize(rows: RawCandidate[], known: Set<string>, topic: string): Sugg
     const word = clip(row.word.replace(/\s+/g, " "), 80);
     const key = normalize(word);
     if (!word || !key || seen.has(key) || key.length < 3) continue;
+    const rowTopic = parseTopic(row.topic);
+    if (topic && rowTopic && rowTopic !== topic) continue;
     seen.add(key);
     result.push({
       word,
       translation: clip(row.translation, 80),
-      topic: clip(row.topic || topic, 40),
+      topic: topic || rowTopic,
       alreadyKnown: known.has(key),
     });
     if (result.length >= MAX_WORDS) break;
@@ -315,11 +377,32 @@ function finalize(rows: RawCandidate[], known: Set<string>, topic: string): Sugg
   return [...fresh, ...knownItems].slice(0, MAX_WORDS);
 }
 
+function nearbyLevels(level: CefrLevel): CefrLevel[] {
+  const index = LEVELS.indexOf(level);
+  const order = [level];
+  for (let step = 1; step < LEVELS.length; step += 1) {
+    if (index - step >= 0) order.push(LEVELS[index - step]);
+    if (index + step < LEVELS.length) order.push(LEVELS[index + step]);
+  }
+  return order;
+}
+
 function bankCandidates(courseCode: string, level: CefrLevel, topic: string): RawCandidate[] {
-  const pool = BANK[courseCode]?.[level] ?? BANK.en[level];
-  const filtered = topic ? pool.filter((item) => item.topic === topic) : pool;
-  const source = filtered.length ? filtered : pool;
-  return shuffle(source).map((item) => ({ word: item.word, translation: "", topic: item.topic }));
+  const seen = new Set<string>();
+  const source: BankItem[] = [];
+  for (const lvl of nearbyLevels(level)) {
+    const pool = BANK[courseCode]?.[lvl] ?? [];
+    const slice = topic ? pool.filter((item) => item.topic === topic) : lvl === level ? pool : [];
+    const batch: BankItem[] = [];
+    for (const item of slice) {
+      const key = normalize(item.word);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      batch.push(item);
+    }
+    source.push(...shuffle(batch));
+  }
+  return source.map((item) => ({ word: item.word, translation: "", topic: item.topic }));
 }
 
 function promptFor(
@@ -332,7 +415,9 @@ function promptFor(
   const language = courseCode === "pl" ? "Polish" : "English";
   const native = nativeLangMeta(nativeLang);
   const skip = [...known].slice(0, 60).join(", ");
-  const topicLine = topic ? `Topic focus: ${topic}` : "Mix everyday, work, study and feelings vocabulary.";
+  const topicLine = topic
+    ? `Topic: ${topic}. EVERY word must clearly belong to ${topic} (travel = transport, hotels, tickets, trips; work = jobs and office; news = media and current events). Set "topic" to exactly "${topic}".`
+    : "Mix everyday, work, study and feelings vocabulary.";
   return `You are a vocabulary coach. Suggest useful ${language} words for a ${level} learner.
 
 Native language: ${native.name}
@@ -345,16 +430,16 @@ Return JSON only:
     {
       "word": "one ${language} word or short phrase",
       "translation": "short ${native.name} translation",
-      "topic": "work, travel, feelings, everyday, study or news"
+      "topic": "${topic || "work, travel, feelings, everyday, study or news"}"
     }
   ]
 }
 
 Rules:
 - 8 to 12 items
-- every word must be genuine ${language} at CEFR ${level} (not easier, not rarer jargon)
+- every word must be genuine ${language} a ${level} learner can actually use
+- do not invent obscure academic jargon or rare literary words
 - skip names, numbers and function words
-- prefer words a learner can actually use this week
 - keep translations short`;
 }
 

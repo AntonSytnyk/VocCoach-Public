@@ -957,6 +957,25 @@ label {
   font-style: italic;
 }
 
+.extract-context {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.extract-context .extract-excerpt {
+  margin: 0;
+}
+
+.extract-definition {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.extract-context .ipa {
+  margin: 0;
+}
+
 .profile-list {
   display: grid;
   gap: 14px;
