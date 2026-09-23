@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, setProfileId } from "./api";
+import { api, isApiNetworkError, setProfileId } from "./api";
 import { useAuth } from "./auth";
 import type { CefrLevel, Profile } from "./types";
 
@@ -74,7 +74,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     setReady(false);
     load()
       .then(() => setError(""))
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => setError(isApiNetworkError(err) || err.message === "NETWORK" ? "NETWORK" : err.message))
       .finally(() => setReady(true));
   }, [authReady, user?.id]);
 
@@ -112,7 +112,18 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         await load(currentId);
       },
       async refresh() {
-        await load(currentId);
+        try {
+          await load(currentId);
+          setError("");
+        } catch (err) {
+          setError(
+            err instanceof Error && (isApiNetworkError(err) || err.message === "NETWORK")
+              ? "NETWORK"
+              : err instanceof Error
+                ? err.message
+                : "NETWORK",
+          );
+        }
       },
     };
   }, [profiles, currentId, ready, authReady, error, user]);

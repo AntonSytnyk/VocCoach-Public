@@ -8,7 +8,7 @@ import { useProfile } from "../profile";
 export default function Layout() {
   const { user, logout } = useAuth();
   const { t } = useT();
-  const { profiles, current, ready, error, select } = useProfile();
+  const { profiles, current, ready, error, select, refresh } = useProfile();
 
   const links = [
     { to: "/", label: t("nav.dashboard") },
@@ -86,7 +86,14 @@ export default function Layout() {
       </header>
       <main>
         {!ready ? <p className="muted">{t("common.loading")}</p> : null}
-        {error ? <div className="card empty">{error}</div> : null}
+        {error ? (
+          <div className="card empty">
+            <p>{error === "NETWORK" ? t("common.loadError") : error}</p>
+            <button className="primary" type="button" onClick={() => void refresh()}>
+              {t("common.retry")}
+            </button>
+          </div>
+        ) : null}
         {ready && !error ? <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} /> : null}
       </main>
     </>

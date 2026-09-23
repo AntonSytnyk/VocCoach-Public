@@ -15,10 +15,17 @@ loadEnv();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+app.set("trust proxy", 1);
 const port = Number(process.env.PORT) || 4000;
 const clientDist = path.join(__dirname, "..", "..", "client", "dist");
 
 app.use(cors({ origin: true, credentials: true }));
+app.use((req, _res, next) => {
+  if (req.method === "GET" || req.method === "HEAD") {
+    delete req.headers["content-type"];
+  }
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {

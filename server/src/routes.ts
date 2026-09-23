@@ -143,11 +143,23 @@ wordsRouter.get("/stats", wrap(async (req, res) => {
   const profile = await query<{ level: CefrLevel }>("SELECT level FROM profiles WHERE id = $1", [
     scope.profileId,
   ]);
-  const coverage = await vocabCoverage(
-    scope.profileId,
-    scope.courseCode,
-    parseLevel(profile.rows[0]?.level),
-  );
+  const profileLevel = parseLevel(profile.rows[0]?.level);
+  let coverage = {
+    levels: [] as Awaited<ReturnType<typeof vocabCoverage>>["levels"],
+    topics: [] as Awaited<ReturnType<typeof vocabCoverage>>["topics"],
+    focus: pickFocus([], profileLevel),
+  };
+  let weak = 0;
+  try {
+    coverage = await vocabCoverage(scope.profileId, scope.courseCode, profileLevel);
+  } catch (error) {
+    console.error("stats coverage failed", error);
+  }
+  try {
+    weak = await weakCount(scope);
+  } catch (error) {
+    console.error("stats weak failed", error);
+  }
   res.json({
     total,
     due: Number(row?.due ?? 0),
@@ -156,7 +168,7 @@ wordsRouter.get("/stats", wrap(async (req, res) => {
     familiar: Number(row?.familiar ?? 0),
     newWords: Number(row?.new_words ?? 0),
     masteryPercent: total ? Math.round((mastered / total) * 100) : 0,
-    weak: await weakCount(scope),
+    weak,
     levels: coverage.levels,
     topics: coverage.topics,
     focus: coverage.focus,

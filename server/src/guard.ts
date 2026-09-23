@@ -29,6 +29,10 @@ function cookieFlags() {
   return `Path=/; HttpOnly; SameSite=Lax${secure}`;
 }
 
+function cookieExpires(maxAgeSec: number) {
+  return new Date(Date.now() + maxAgeSec * 1000).toUTCString();
+}
+
 function addCookie(res: Response, value: string) {
   const prev = res.getHeader("Set-Cookie");
   const list = !prev ? [] : Array.isArray(prev) ? prev.map(String) : [String(prev)];
@@ -38,11 +42,14 @@ function addCookie(res: Response, value: string) {
 
 export function setSessionCookie(res: Response, token: string) {
   const maxAge = SESSION_DAYS * 24 * 60 * 60;
-  addCookie(res, `${SESSION_COOKIE}=${token}; ${cookieFlags()}; Max-Age=${maxAge}`);
+  addCookie(
+    res,
+    `${SESSION_COOKIE}=${token}; ${cookieFlags()}; Max-Age=${maxAge}; Expires=${cookieExpires(maxAge)}`,
+  );
 }
 
 export function clearSessionCookie(res: Response) {
-  addCookie(res, `${SESSION_COOKIE}=; ${cookieFlags()}; Max-Age=0`);
+  addCookie(res, `${SESSION_COOKIE}=; ${cookieFlags()}; Max-Age=0; Expires=${cookieExpires(0)}`);
 }
 
 export async function hashPassword(password: string) {

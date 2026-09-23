@@ -21,6 +21,10 @@ function cookieFlags() {
   return `Path=/; HttpOnly; SameSite=Lax${secure}`;
 }
 
+function cookieExpires(maxAgeSec: number) {
+  return new Date(Date.now() + maxAgeSec * 1000).toUTCString();
+}
+
 export function googleEnabled() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
@@ -51,7 +55,10 @@ export function startGoogle(_req: Request, res: Response) {
   const nonce = randomBytes(16).toString("hex");
   const nativeLang = parseNativeLang(_req.query.nativeLang);
   const state = `${nonce}.${nativeLang}.${from}`;
-  res.setHeader("Set-Cookie", `${OAUTH_COOKIE}=${state}; ${cookieFlags()}; Max-Age=600`);
+  res.setHeader(
+    "Set-Cookie",
+    `${OAUTH_COOKIE}=${state}; ${cookieFlags()}; Max-Age=600; Expires=${cookieExpires(600)}`,
+  );
 
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID || "",
@@ -79,7 +86,7 @@ export async function finishGoogle(req: Request, res: Response) {
     ?.slice(OAUTH_COOKIE.length + 1);
   const state = String(req.query.state || "");
   const code = String(req.query.code || "");
-  res.setHeader("Set-Cookie", `${OAUTH_COOKIE}=; ${cookieFlags()}; Max-Age=0`);
+  res.setHeader("Set-Cookie", `${OAUTH_COOKIE}=; ${cookieFlags()}; Max-Age=0; Expires=${cookieExpires(0)}`);
 
   const from = authPage(state.split(".")[2] || expected?.split(".")[2]);
   if (!code || !state || !expected || state !== expected) {

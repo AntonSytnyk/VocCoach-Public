@@ -396,6 +396,14 @@ function TypePrompt({
   onCheck: () => void;
 }) {
   const { t } = useT();
+  const lang = t(exercise.word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
+  const label =
+    exercise.type === "gap"
+      ? t("practice.gapPrompt")
+      : exercise.word.translation
+        ? t("practice.typeCourseWord", { lang })
+        : t("practice.typeFromDef");
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (draft.trim()) onCheck();
@@ -403,7 +411,7 @@ function TypePrompt({
 
   return (
     <>
-      <p className="muted">{exercise.promptLabel}</p>
+      <p className="muted">{label}</p>
       {exercise.type === "gap" ? (
         <p className="gap-text">{exercise.prompt}</p>
       ) : (
@@ -414,8 +422,12 @@ function TypePrompt({
           className="answer-input"
           value={draft}
           onChange={(event) => onDraft(event.target.value)}
-          placeholder={t("practice.typeWord")}
+          placeholder={t("practice.courseWord", { lang })}
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
           autoFocus
           disabled={checked}
         />
@@ -441,21 +453,16 @@ function ListenPrompt({
   onCheck: () => void;
 }) {
   const { t } = useT();
+  const lang = t(exercise.word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
   const audio = exercise.audio || exercise.word.word;
   const sentence = audio !== exercise.word.word;
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    setPlaying(true);
-    void speak(audio, exercise.word.courseCode, 0.82).finally(() => {
-      if (!cancelled) setPlaying(false);
-    });
     return () => {
-      cancelled = true;
       window.speechSynthesis?.cancel();
     };
-  }, [audio, exercise.word.courseCode, exercise.word.id]);
+  }, [exercise.word.id]);
 
   function play() {
     setPlaying(true);
@@ -484,8 +491,12 @@ function ListenPrompt({
           className="answer-input"
           value={draft}
           onChange={(event) => onDraft(event.target.value)}
-          placeholder={t("practice.typeWord")}
+          placeholder={t("practice.courseWord", { lang })}
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
           autoFocus
         />
         <button className="primary" type="submit" disabled={!draft.trim()}>

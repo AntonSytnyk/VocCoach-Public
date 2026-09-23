@@ -20,7 +20,13 @@ export function speak(text: string, courseCode?: string, rate = 0.92) {
   if (!value || typeof window === "undefined" || !window.speechSynthesis) {
     return Promise.resolve();
   }
-  window.speechSynthesis.cancel();
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  try {
+    synth.resume();
+  } catch {
+    /* iOS leaves the synth paused after cancel() */
+  }
   const utterance = new SpeechSynthesisUtterance(value);
   utterance.lang = voiceLang(courseCode);
   utterance.rate = rate;
@@ -29,7 +35,14 @@ export function speak(text: string, courseCode?: string, rate = 0.92) {
   return new Promise<void>((resolve) => {
     utterance.onend = () => resolve();
     utterance.onerror = () => resolve();
-    window.speechSynthesis.speak(utterance);
+    synth.speak(utterance);
+    if (synth.paused) {
+      try {
+        synth.resume();
+      } catch {
+        resolve();
+      }
+    }
   });
 }
 

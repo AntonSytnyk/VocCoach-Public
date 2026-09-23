@@ -37,7 +37,7 @@ export function readAvatarFile(file: File) {
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Could not read image"));
+      reject(new Error("Use a JPEG or PNG photo"));
     };
     image.src = url;
   });

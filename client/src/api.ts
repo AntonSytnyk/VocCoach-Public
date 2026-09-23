@@ -23,30 +23,68 @@ export function setProfileId(id: number | null) {
   profileId = id;
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+const REQUEST_MS = 20_000;
+
+export function isApiNetworkError(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  const message = error.message.toLowerCase();
+  return (
+    error.name === "TypeError" ||
+    error.name === "AbortError" ||
+    message === "load failed" ||
+    message === "failed to fetch" ||
+    message === "network" ||
+    message.includes("networkerror") ||
+    message.includes("network request failed") ||
+    message.includes("aborted")
+  );
+}
+
+async function request<T>(path: string, options?: RequestInit, attempt = 0): Promise<T> {
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
     ...(options?.headers as Record<string, string> | undefined),
   };
   if (profileId) {
     headers["X-Profile-Id"] = String(profileId);
   }
-
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
-
-  if (res.status === 204) {
-    return undefined as T;
+  if (options?.body != null && options.body !== "" && !headers["Content-Type"] && !headers["content-type"]) {
+    headers["Content-Type"] = "application/json";
   }
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || "Request failed");
+  const method = String(options?.method || "GET").toUpperCase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_MS);
+
+  try {
+    const res = await fetch(`/api${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || "Request failed");
+    }
+    return data as T;
+  } catch (error) {
+    if (attempt < 1 && method === "GET" && isApiNetworkError(error)) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return request<T>(path, options, attempt + 1);
+    }
+    if (isApiNetworkError(error)) {
+      throw new Error("NETWORK");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-  return data as T;
 }
 
 export const api = {
