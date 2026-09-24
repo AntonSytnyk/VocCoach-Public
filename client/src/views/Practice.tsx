@@ -6,8 +6,10 @@ import { useProfile } from "../profile";
 import {
   answersMatch,
   buildSession,
+  formatWordHint,
   isPracticeMode,
   PRACTICE_MODES,
+  wordHintPrefix,
   type Exercise,
   type PracticeMode,
 } from "../practice/exercises";
@@ -54,6 +56,9 @@ export default function Practice() {
   const [picked, setPicked] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [correct, setCorrect] = useState(false);
+  const [hintLevel, setHintLevel] = useState(0);
+  const [savedWord, setSavedWord] = useState(false);
+  const [savingWord, setSavingWord] = useState(false);
 
   useEffect(() => {
     if (!mode) {
@@ -83,6 +88,9 @@ export default function Practice() {
     setPicked(null);
     setChecked(false);
     setCorrect(false);
+    setHintLevel(0);
+    setSavedWord(false);
+    setSavingWord(false);
   }
 
   function checkAnswer(answer: string) {
@@ -90,6 +98,47 @@ export default function Practice() {
     const current = queue[0];
     setChecked(true);
     setCorrect(answersMatch(answer, current.word.word));
+  }
+
+  function applyHint() {
+    if (!queue?.length || checked || hintLevel > 0) return;
+    const prefix = wordHintPrefix(queue[0].word.word);
+    if (!prefix) return;
+    setHintLevel(1);
+    setDraft((current) => (current.trim() ? current : prefix));
+  }
+
+  function giveUp() {
+    if (!queue?.length || checked) return;
+    setHintLevel(2);
+    checkAnswer("");
+  }
+
+  async function addRevealedWord() {
+    if (!queue?.length || savingWord || savedWord) return;
+    const word = queue[0].word;
+    setSavingWord(true);
+    try {
+      if (!word.id) {
+        await api.createWord({
+          word: word.word,
+          translation: word.translation,
+          definition: word.definition,
+          example: word.example,
+          level: word.level,
+          topic: word.topic,
+          source: word.source,
+          notes: word.notes,
+          ipa: word.ipa,
+        });
+        await refresh();
+      }
+      setSavedWord(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add the word");
+    } finally {
+      setSavingWord(false);
+    }
   }
 
   async function rate(rating: Rating) {
@@ -207,6 +256,9 @@ export default function Practice() {
         checked={checked}
         correct={correct}
         busy={busy}
+        hintLevel={hintLevel}
+        savedWord={savedWord}
+        savingWord={savingWord}
         onReveal={() => setRevealed(true)}
         onDraft={setDraft}
         onPick={(value) => {
@@ -214,6 +266,9 @@ export default function Practice() {
           checkAnswer(value);
         }}
         onCheck={() => checkAnswer(draft)}
+        onHint={applyHint}
+        onGiveUp={giveUp}
+        onAddWord={addRevealedWord}
         onRate={rate}
       />
     </>
@@ -248,10 +303,16 @@ function ExerciseCard({
   checked,
   correct,
   busy,
+  hintLevel,
+  savedWord,
+  savingWord,
   onReveal,
   onDraft,
   onPick,
   onCheck,
+  onHint,
+  onGiveUp,
+  onAddWord,
   onRate,
 }: {
   exercise: Exercise;
@@ -262,10 +323,16 @@ function ExerciseCard({
   checked: boolean;
   correct: boolean;
   busy: boolean;
+  hintLevel: number;
+  savedWord: boolean;
+  savingWord: boolean;
   onReveal: () => void;
   onDraft: (value: string) => void;
   onPick: (value: string) => void;
   onCheck: () => void;
+  onHint: () => void;
+  onGiveUp: () => void;
+  onAddWord: () => void;
   onRate: (rating: Rating) => void;
 }) {
   const { t } = useT();
@@ -301,6 +368,9 @@ function ExerciseCard({
         <>
           <p className="muted">{exercise.promptLabel}</p>
           <div className="definition">{exercise.prompt}</div>
+          {hintLevel > 0 && formatWordHint(word.word) ? (
+            <p className="word-hint">{t("practice.hintLetters", { hint: formatWordHint(word.word) })}</p>
+          ) : null}
           <div className="options">
             {exercise.choices?.map((choice) => {
               const isPicked = picked === choice;
@@ -324,6 +394,18 @@ function ExerciseCard({
               );
             })}
           </div>
+          {!checked ? (
+            <div className="hint-actions">
+              {formatWordHint(word.word) && hintLevel === 0 ? (
+                <button type="button" onClick={onHint}>
+                  {t("practice.needHint")}
+                </button>
+              ) : null}
+              <button type="button" onClick={onGiveUp}>
+                {t("practice.dontKnow")}
+              </button>
+            </div>
+          ) : null}
         </>
       ) : null}
 
@@ -331,8 +413,11 @@ function ExerciseCard({
         <ListenPrompt
           exercise={exercise}
           draft={draft}
+          hintLevel={hintLevel}
           onDraft={onDraft}
           onCheck={onCheck}
+          onHint={onHint}
+          onGiveUp={onGiveUp}
         />
       ) : null}
 
@@ -341,8 +426,11 @@ function ExerciseCard({
           exercise={exercise}
           draft={draft}
           checked={checked}
+          hintLevel={hintLevel}
           onDraft={onDraft}
           onCheck={onCheck}
+          onHint={onHint}
+          onGiveUp={onGiveUp}
         />
       ) : null}
 
@@ -369,6 +457,9 @@ function ExerciseCard({
             <em>{word.example || "No example yet."}</em>{" "}
             {word.example ? <SpeakButton text={word.example} courseCode={word.courseCode} label="Listen to example" /> : null}
           </p>
+          {exercise.type !== "flashcard" && !correct ? (
+            <AddWordOffer saved={savedWord} saving={savingWord} onAdd={onAddWord} />
+          ) : null}
           <div className="options">
             {ratings.map((item) => (
               <button key={item.value} disabled={busy} onClick={() => onRate(item.value)}>
@@ -386,14 +477,20 @@ function TypePrompt({
   exercise,
   draft,
   checked,
+  hintLevel,
   onDraft,
   onCheck,
+  onHint,
+  onGiveUp,
 }: {
   exercise: Exercise;
   draft: string;
   checked: boolean;
+  hintLevel: number;
   onDraft: (value: string) => void;
   onCheck: () => void;
+  onHint: () => void;
+  onGiveUp: () => void;
 }) {
   const { t } = useT();
   const lang = t(exercise.word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
@@ -432,9 +529,13 @@ function TypePrompt({
           disabled={checked}
         />
         {!checked ? (
-          <button className="primary" type="submit" disabled={!draft.trim()}>
-            {t("practice.check")}
-          </button>
+          <HintActions
+            word={exercise.word.word}
+            draft={draft}
+            hintLevel={hintLevel}
+            onHint={onHint}
+            onGiveUp={onGiveUp}
+          />
         ) : null}
       </form>
     </>
@@ -444,13 +545,19 @@ function TypePrompt({
 function ListenPrompt({
   exercise,
   draft,
+  hintLevel,
   onDraft,
   onCheck,
+  onHint,
+  onGiveUp,
 }: {
   exercise: Exercise;
   draft: string;
+  hintLevel: number;
   onDraft: (value: string) => void;
   onCheck: () => void;
+  onHint: () => void;
+  onGiveUp: () => void;
 }) {
   const { t } = useT();
   const lang = t(exercise.word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
@@ -499,10 +606,71 @@ function ListenPrompt({
           enterKeyHint="done"
           autoFocus
         />
+        <HintActions
+          word={exercise.word.word}
+          draft={draft}
+          hintLevel={hintLevel}
+          onHint={onHint}
+          onGiveUp={onGiveUp}
+        />
+      </form>
+    </>
+  );
+}
+
+function HintActions({
+  word,
+  draft,
+  hintLevel,
+  onHint,
+  onGiveUp,
+}: {
+  word: string;
+  draft: string;
+  hintLevel: number;
+  onHint: () => void;
+  onGiveUp: () => void;
+}) {
+  const { t } = useT();
+  const prefix = formatWordHint(word);
+  return (
+    <>
+      {hintLevel > 0 && prefix ? <p className="word-hint">{t("practice.hintLetters", { hint: prefix })}</p> : null}
+      <div className="hint-actions">
         <button className="primary" type="submit" disabled={!draft.trim()}>
           {t("practice.check")}
         </button>
-      </form>
+        {prefix && hintLevel === 0 ? (
+          <button type="button" onClick={onHint}>
+            {t("practice.needHint")}
+          </button>
+        ) : null}
+        <button type="button" onClick={onGiveUp}>
+          {t("practice.dontKnow")}
+        </button>
+      </div>
     </>
+  );
+}
+
+function AddWordOffer({
+  saved,
+  saving,
+  onAdd,
+}: {
+  saved: boolean;
+  saving: boolean;
+  onAdd: () => void;
+}) {
+  const { t } = useT();
+  if (saved) {
+    return <p className="feedback ok">{t("practice.addedToVocab")}</p>;
+  }
+  return (
+    <div className="hint-actions">
+      <button className="primary" type="button" disabled={saving} onClick={onAdd}>
+        {saving ? t("practice.addingWord") : t("practice.addToVocab")}
+      </button>
+    </div>
   );
 }

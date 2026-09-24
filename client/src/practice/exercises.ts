@@ -73,6 +73,18 @@ export function answersMatch(input: string, expected: string) {
   return actual === gold.replace(/^(a|an|the)\s+/, "");
 }
 
+/** First letters of a course word. Short words keep at least one letter hidden. */
+export function wordHintPrefix(word: string) {
+  const letters = [...word.trim()];
+  if (letters.length < 2) return "";
+  return letters.slice(0, Math.min(3, letters.length - 1)).join("");
+}
+
+export function formatWordHint(word: string) {
+  const prefix = wordHintPrefix(word);
+  return prefix ? `${prefix}…` : "";
+}
+
 export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): Exercise[] {
   return due
     .map((word, index) => {

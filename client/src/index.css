@@ -707,6 +707,26 @@ label {
   margin: 18px 0;
 }
 
+.word-hint {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+
+.hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 0;
+}
+
+.hint-actions button {
+  min-height: 44px;
+}
+
 .translation-prompt {
   font-size: 34px;
 }
