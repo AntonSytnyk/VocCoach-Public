@@ -576,6 +576,16 @@ main {
   align-items: center;
   gap: 16px;
   margin: 4px 0 20px;
+  text-align: left;
+}
+
+.mascot-practice {
+  margin: 10px 0 18px;
+}
+
+.mascot-practice .mascot {
+  width: 96px;
+  height: 96px;
 }
 
 .mascot {
@@ -595,6 +605,43 @@ main {
   padding: 14px 16px;
   box-shadow: 0 8px 24px #183b2510;
   max-width: 360px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mascot-bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+button.mascot-toggle {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent2);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 750;
+  min-height: 32px;
+}
+
+button.mascot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 16px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--border);
+  font-weight: 750;
+}
+
+button.mascot-chip .mascot {
+  width: 48px;
+  height: 48px;
+  animation: none;
 }
 
 .mascot-bubble::before {
@@ -1252,6 +1299,10 @@ label {
   .mascot {
     width: 112px;
     height: 112px;
+  }
+  .mascot-practice .mascot {
+    width: 72px;
+    height: 72px;
   }
   .mascot-bubble p {
     font-size: 16px;

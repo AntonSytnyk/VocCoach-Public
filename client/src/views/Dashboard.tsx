@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { api, isApiNetworkError } from "../api";
 import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
-import { Mascot, mascotLineKey, mascotMood } from "../mascot";
 import { useProfile } from "../profile";
 import type { Stats } from "../types";
 
@@ -60,23 +59,9 @@ export default function Dashboard() {
   const today = current?.practiceToday ?? 0;
   const goalPercent = Math.min(100, Math.round((today / goal) * 100));
   const streak = current?.streak ?? 0;
-  const coach = {
-    due: stats.due,
-    today,
-    goal,
-    streak,
-    name: current?.name || "",
-  };
 
   return (
     <>
-      <div className="mascot-row">
-        <Mascot mood={mascotMood(coach)} />
-        <div className="mascot-bubble">
-          <strong>Lex</strong>
-          <p>{t(mascotLineKey(coach), { name: coach.name, n: stats.due })}</p>
-        </div>
-      </div>
       <div className="eyebrow">{t("dash.eyebrow")}</div>
       <h1>{t("dash.title")}</h1>
       <p className="muted">

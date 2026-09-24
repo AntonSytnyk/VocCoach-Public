@@ -44,16 +44,3 @@ export function Mascot({ mood = "idle", size = 168 }: { mood?: MascotMood; size?
   );
 }
 
-export function mascotMood(input: { due: number; today: number; goal: number; streak: number }): MascotMood {
-  if (input.today >= input.goal && input.goal > 0) return "cheer";
-  if (input.due > 0) return "think";
-  if (input.streak > 0) return "cheer";
-  return "idle";
-}
-
-export function mascotLineKey(input: { due: number; today: number; goal: number; streak: number; name: string }) {
-  if (input.today >= input.goal && input.goal > 0) return "dash.mascotGoal";
-  if (input.due > 0) return "dash.mascotDue";
-  if (input.streak > 0) return "dash.mascotStreak";
-  return "dash.mascotHello";
-}

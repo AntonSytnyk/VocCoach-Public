@@ -13,8 +13,27 @@ import {
   type Exercise,
   type PracticeMode,
 } from "../practice/exercises";
+import { Mascot, type MascotMood } from "../mascot";
 import { Pronounce, SpeakButton, speak } from "../speak";
 import type { Rating, Word } from "../types";
+
+const MASCOT_KEY = "vc_mascot_open";
+
+function readMascotOpen() {
+  try {
+    return localStorage.getItem(MASCOT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function writeMascotOpen(open: boolean) {
+  try {
+    localStorage.setItem(MASCOT_KEY, open ? "1" : "0");
+  } catch {
+    /* ignore private-mode storage */
+  }
+}
 
 const ratings: { value: Rating; label: string }[] = [
   { value: "Again", label: "❌ Again" },
@@ -47,6 +66,7 @@ export default function Practice() {
   const [hintLevel, setHintLevel] = useState(0);
   const [savedWord, setSavedWord] = useState(false);
   const [savingWord, setSavingWord] = useState(false);
+  const [mascotOpen, setMascotOpen] = useState(readMascotOpen);
 
   useEffect(() => {
     if (!mode) {
@@ -254,6 +274,11 @@ export default function Practice() {
         onGiveUp={giveUp}
         onAddWord={addRevealedWord}
         onRate={rate}
+        mascotOpen={mascotOpen}
+        onMascotOpen={(open) => {
+          setMascotOpen(open);
+          writeMascotOpen(open);
+        }}
       />
     </>
   );
@@ -298,6 +323,8 @@ function ExerciseCard({
   onGiveUp,
   onAddWord,
   onRate,
+  mascotOpen,
+  onMascotOpen,
 }: {
   exercise: Exercise;
   title: string;
@@ -318,6 +345,8 @@ function ExerciseCard({
   onGiveUp: () => void;
   onAddWord: () => void;
   onRate: (rating: Rating) => void;
+  mascotOpen: boolean;
+  onMascotOpen: (open: boolean) => void;
 }) {
   const { t } = useT();
   const word = exercise.word;
@@ -334,6 +363,15 @@ function ExerciseCard({
       <div className="eyebrow">
         {title} · {word.level}
       </div>
+      <LexCoach
+        exercise={exercise}
+        hintLevel={hintLevel}
+        checked={checked}
+        correct={correct}
+        revealed={revealed}
+        open={mascotOpen}
+        onOpen={onMascotOpen}
+      />
 
       {exercise.type === "flashcard" ? (
         <>
@@ -352,9 +390,6 @@ function ExerciseCard({
         <>
           <p className="muted">{exercise.promptLabel}</p>
           <div className="definition">{exercise.prompt}</div>
-          {hintLevel > 0 && formatWordHint(word.word) ? (
-            <p className="word-hint">{t("practice.hintLetters", { hint: formatWordHint(word.word) })}</p>
-          ) : null}
           <div className="options">
             {exercise.choices?.map((choice) => {
               const isPicked = picked === choice;
@@ -619,7 +654,6 @@ function HintActions({
   const prefix = formatWordHint(word);
   return (
     <>
-      {hintLevel > 0 && prefix ? <p className="word-hint">{t("practice.hintLetters", { hint: prefix })}</p> : null}
       <div className="hint-actions">
         <button className="primary" type="submit" disabled={!draft.trim()}>
           {t("practice.check")}
@@ -634,6 +668,73 @@ function HintActions({
         </button>
       </div>
     </>
+  );
+}
+
+function LexCoach({
+  exercise,
+  hintLevel,
+  checked,
+  correct,
+  revealed,
+  open,
+  onOpen,
+}: {
+  exercise: Exercise;
+  hintLevel: number;
+  checked: boolean;
+  correct: boolean;
+  revealed: boolean;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  const { t } = useT();
+  const word = exercise.word.word;
+  const prefix = formatWordHint(word);
+  const showAnswer = exercise.type === "flashcard" ? revealed : checked;
+  let mood: MascotMood = "idle";
+  let line = t("practice.lexStuck");
+
+  if (exercise.type === "flashcard") {
+    if (revealed) {
+      mood = "cheer";
+      line = t("practice.lexFlashDone");
+    } else {
+      line = t("practice.lexFlash");
+    }
+  } else if (showAnswer && correct) {
+    mood = "cheer";
+    line = t("practice.lexCorrect");
+  } else if (showAnswer) {
+    mood = "think";
+    line = t("practice.lexReveal", { word });
+  } else if (hintLevel > 0 && prefix) {
+    mood = "think";
+    line = t("practice.lexHint", { hint: prefix });
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="mascot-chip" onClick={() => onOpen(true)}>
+        <Mascot mood={mood} size={48} />
+        <span>{t("dash.mascotShow")}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="mascot-row mascot-practice">
+      <Mascot mood={mood} size={96} />
+      <div className="mascot-bubble">
+        <div className="mascot-bubble-head">
+          <strong>Lex</strong>
+          <button type="button" className="mascot-toggle" onClick={() => onOpen(false)}>
+            {t("dash.mascotHide")}
+          </button>
+        </div>
+        <p>{line}</p>
+      </div>
+    </div>
   );
 }
 
