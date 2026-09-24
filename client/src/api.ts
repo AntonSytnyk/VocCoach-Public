@@ -5,7 +5,6 @@ import type {
   Course,
   ExtractResult,
   ImportResult,
-  LessonResult,
   ShareDeck,
   MistakeList,
   SuggestResult,
@@ -142,11 +141,6 @@ export const api = {
     request<SuggestResult>("/words/suggest", {
       method: "POST",
       body: JSON.stringify(payload),
-    }),
-  startLesson: (payload?: { count?: number; level?: CefrLevel; topic?: string }) =>
-    request<LessonResult>("/words/lesson", {
-      method: "POST",
-      body: JSON.stringify(payload ?? {}),
     }),
   enrichWord: (payload: { word: string; level?: CefrLevel }) =>
     request<WordContext>("/words/enrich", {

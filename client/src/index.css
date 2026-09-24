@@ -571,6 +571,68 @@ main {
   padding-bottom: calc(34px + env(safe-area-inset-bottom));
 }
 
+.mascot-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 4px 0 20px;
+}
+
+.mascot {
+  flex: none;
+  animation: mascot-bob 2.8s ease-in-out infinite;
+}
+
+.mascot-cheer {
+  animation: mascot-pop 1.6s ease-in-out infinite;
+}
+
+.mascot-bubble {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 24px #183b2510;
+  max-width: 360px;
+}
+
+.mascot-bubble::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 36px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-left: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+
+.mascot-bubble strong {
+  display: block;
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mascot-bubble p {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+@keyframes mascot-bob {
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes mascot-pop {
+  50% { transform: translateY(-8px) scale(1.04); }
+}
+
 .eyebrow {
   color: var(--accent);
   font-weight: 800;
@@ -960,10 +1022,6 @@ label {
   background: var(--accent);
 }
 
-.lesson-card {
-  margin-top: 4px;
-}
-
 .empty { text-align: center; padding: 45px; }
 .small { font-size: 13px; }
 
@@ -1120,8 +1178,16 @@ label {
     padding-top: calc(8px + env(safe-area-inset-top));
     gap: 8px;
   }
-  nav {
+  .nav-wrap {
+    display: flex;
+    align-items: center;
     width: 100%;
+    gap: 6px;
+  }
+  nav {
+    flex: 1;
+    min-width: 0;
+    width: auto;
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -1130,6 +1196,25 @@ label {
   }
   nav::-webkit-scrollbar {
     display: none;
+  }
+  .nav-more {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 2px 8px #183b2540;
+  }
+  .nav-more:hover {
+    filter: none;
   }
   nav a,
   .header-tools .button,
@@ -1160,6 +1245,17 @@ label {
   .grid { grid-template-columns: 1fr 1fr; }
   .grid2 { grid-template-columns: 1fr; }
   .word-ai-row { grid-template-columns: 1fr; }
+  .mascot-row {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .mascot {
+    width: 112px;
+    height: 112px;
+  }
+  .mascot-bubble p {
+    font-size: 16px;
+  }
   h1 { font-size: 28px; }
   .word { font-size: 30px; }
   .translation-prompt { font-size: 24px; }

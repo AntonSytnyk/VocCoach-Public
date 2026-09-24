@@ -210,7 +210,7 @@ export default function Profiles() {
                 <>
                   <div className="profile-card-head">
                     <div className="profile-name">
-                      <Avatar profile={profile} size={48} />
+                      <Avatar profile={profile} size={88} />
                       <span>
                         <strong>{profile.name}</strong>
                         {current?.id === profile.id ? (
@@ -290,7 +290,7 @@ function AvatarPicker({
   const { t } = useT();
   return (
     <div className="avatar-picker">
-      <Avatar profile={{ name, avatar }} size={64} />
+      <Avatar profile={{ name, avatar }} size={120} />
       <div>
         <label className="file-btn">
           {t("profiles.photo")}
@@ -301,6 +301,7 @@ function AvatarPicker({
             {t("common.delete")}
           </button>
         ) : null}
+        <p className="muted small">{t("profiles.tapPhoto")}</p>
       </div>
     </div>
   );

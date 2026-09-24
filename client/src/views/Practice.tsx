@@ -23,19 +23,8 @@ const ratings: { value: Rating; label: string }[] = [
   { value: "Easy", label: "⭐ Easy" },
 ];
 
-function parseLessonIds(value: string) {
-  return value.split(",").map(Number).filter((id) => Number.isInteger(id) && id > 0);
-}
-
-async function loadDue(mode: PracticeMode, idsParam: string): Promise<Word[]> {
+async function loadDue(mode: PracticeMode): Promise<Word[]> {
   if (mode === "weak") return api.getWeakWords();
-  if (mode === "lesson") {
-    const ids = parseLessonIds(idsParam);
-    if (!ids.length) return [];
-    const library = await api.getWords();
-    const map = new Map(library.map((word) => [word.id, word]));
-    return ids.map((id) => map.get(id)).filter((word): word is Word => Boolean(word));
-  }
   return api.getDueWords();
 }
 
@@ -45,7 +34,6 @@ export default function Practice() {
   const [params, setParams] = useSearchParams();
   const modeParam = params.get("mode");
   const mode = isPracticeMode(modeParam) ? modeParam : null;
-  const idsParam = params.get("ids") || "";
 
   const [queue, setQueue] = useState<Exercise[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,12 +59,12 @@ export default function Practice() {
     setSessionDone(false);
     resetCard();
 
-    Promise.all([loadDue(mode, idsParam), api.getWords()])
+    Promise.all([loadDue(mode), api.getWords()])
       .then(([due, library]) => {
-        setQueue(buildSession(mode === "weak" || mode === "lesson" ? "mixed" : mode, due, library));
+        setQueue(buildSession(mode === "weak" ? "mixed" : mode, due, library));
       })
       .catch((err: Error) => setError(err.message));
-  }, [mode, idsParam]);
+  }, [mode]);
 
   function start(next: PracticeMode) {
     setParams({ mode: next });
@@ -203,9 +191,7 @@ export default function Practice() {
         <h2>
           {mode === "weak"
             ? "No weak words right now."
-            : mode === "lesson"
-              ? t("dash.lessonEmpty")
-              : mode === "gap"
+            : mode === "gap"
               ? "No gap-fill sentences yet."
               : mode === "translation"
                 ? "No translations or definitions to practise."
@@ -214,15 +200,13 @@ export default function Practice() {
         <p className="muted">
           {mode === "weak"
             ? "Wrong answers from practice will show up in Mistakes, then you can drill them here."
-            : mode === "lesson"
-              ? t("dash.lessonEmptyHint")
-              : mode === "gap"
+            : mode === "gap"
               ? "Add an example sentence that contains the target word."
               : "Add a word first, then come back to practise."}
         </p>
         <div className="form-actions" style={{ justifyContent: "center" }}>
-          <Link className="button primary" to={mode === "weak" ? "/mistakes" : mode === "lesson" ? "/" : "/words/new"}>
-            {mode === "weak" ? "Back to mistakes" : mode === "lesson" ? t("dash.lesson") : "Add a word"}
+          <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
+            {mode === "weak" ? "Back to mistakes" : "Add a word"}
           </Link>
           <button type="button" onClick={() => setParams({})}>
             Change exercise

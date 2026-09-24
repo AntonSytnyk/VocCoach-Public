@@ -97,14 +97,6 @@ export type ShareDeck = {
   words: SharedWord[];
 };
 
-export type LessonResult = {
-  added: number;
-  words: Word[];
-  level: CefrLevel;
-  topic: string;
-  source: "ai" | "bank";
-};
-
 export type Profile = {
   id: number;
   name: string;

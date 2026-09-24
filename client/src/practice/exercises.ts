@@ -2,7 +2,7 @@ import type { Word } from "../types";
 import { courseLanguage } from "../courses";
 
 export type ExerciseType = "flashcard" | "choice" | "translation" | "gap" | "listen";
-export type PracticeMode = ExerciseType | "mixed" | "weak" | "lesson";
+export type PracticeMode = ExerciseType | "mixed" | "weak";
 
 export type Exercise = {
   word: Word;
@@ -62,7 +62,7 @@ const FALLBACK_DISTRACTORS: Record<string, string[]> = {
 const MIX_ORDER: ExerciseType[] = ["choice", "translation", "listen", "gap", "flashcard"];
 
 export function isPracticeMode(value: string | null): value is PracticeMode {
-  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak" || value === "lesson";
+  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak";
 }
 
 export function answersMatch(input: string, expected: string) {
@@ -88,7 +88,7 @@ export function formatWordHint(word: string) {
 export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): Exercise[] {
   return due
     .map((word, index) => {
-      if (mode === "mixed" || mode === "weak" || mode === "lesson") {
+      if (mode === "mixed" || mode === "weak") {
         return firstAvailable(word, library, rotate(MIX_ORDER, index));
       }
       if (mode === "gap" || mode === "translation" || mode === "listen") {

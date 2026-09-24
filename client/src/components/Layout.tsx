@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth";
 import { Avatar } from "../avatar";
@@ -26,7 +27,7 @@ export default function Layout() {
         <div className="brand">
           Vocabulary <span>Coach</span>
         </div>
-        <nav>
+        <ScrollNav>
           {links.map((link) => (
             <NavLink
               key={link.to}
@@ -37,7 +38,7 @@ export default function Layout() {
               {link.label}
             </NavLink>
           ))}
-        </nav>
+        </ScrollNav>
         <div className="header-tools">
           {current ? (
             <NavLink
@@ -97,5 +98,62 @@ export default function Layout() {
         {ready && !error ? <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} /> : null}
       </main>
     </>
+  );
+}
+
+function ScrollNav({ children }: { children: ReactNode }) {
+  const { t } = useT();
+  const ref = useRef<HTMLElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  function update() {
+    const el = ref.current;
+    if (!el) return;
+    setMore({
+      left: el.scrollLeft > 8,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8,
+    });
+  }
+
+  useEffect(() => {
+    update();
+    const el = ref.current;
+    if (!el) return;
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [children]);
+
+  function nudge(dir: -1 | 1) {
+    ref.current?.scrollBy({ left: dir * 140, behavior: "smooth" });
+  }
+
+  return (
+    <div className={`nav-wrap${more.left ? " has-left" : ""}${more.right ? " has-right" : ""}`}>
+      {more.left ? (
+        <button
+          type="button"
+          className="nav-more"
+          aria-label={t("nav.morePrev")}
+          onClick={() => nudge(-1)}
+        >
+          ‹
+        </button>
+      ) : null}
+      <nav ref={ref}>{children}</nav>
+      {more.right ? (
+        <button
+          type="button"
+          className="nav-more"
+          aria-label={t("nav.moreNext")}
+          onClick={() => nudge(1)}
+        >
+          ›
+        </button>
+      ) : null}
+    </div>
   );
 }
