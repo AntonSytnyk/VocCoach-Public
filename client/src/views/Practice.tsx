@@ -13,7 +13,7 @@ import {
   type Exercise,
   type PracticeMode,
 } from "../practice/exercises";
-import { LexBubble, readMascotOpen, writeMascotOpen } from "../lex";
+import { LexBubble, useLexOpen } from "../lex";
 import { type MascotMood } from "../mascot";
 import { Pronounce, SpeakButton, speak } from "../speak";
 import type { Rating, Word } from "../types";
@@ -49,7 +49,8 @@ export default function Practice() {
   const [hintLevel, setHintLevel] = useState(0);
   const [savedWord, setSavedWord] = useState(false);
   const [savingWord, setSavingWord] = useState(false);
-  const [mascotOpen, setMascotOpen] = useState(readMascotOpen);
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [mascotOpen, setCoachOpen] = useLexOpen();
 
   useEffect(() => {
     if (!mode) {
@@ -64,7 +65,9 @@ export default function Practice() {
 
     Promise.all([loadDue(mode), api.getWords()])
       .then(([due, library]) => {
-        setQueue(buildSession(mode === "weak" ? "mixed" : mode, due, library));
+        const session = buildSession(mode === "weak" ? "mixed" : mode, due, library);
+        setQueue(session);
+        setSessionTotal(session.length);
       })
       .catch((err: Error) => setError(err.message));
   }, [mode]);
@@ -174,48 +177,90 @@ export default function Practice() {
   if (!queue.length) {
     if (sessionDone) {
       return (
-        <div className="card empty">
-          <h2>You’re all caught up for now.</h2>
-          <p className="muted">Those words will come back when they’re due again.</p>
-          <div className="form-actions" style={{ justifyContent: "center" }}>
-            <Link className="button primary" to="/">
-              Back to dashboard
-            </Link>
-            <button type="button" onClick={() => setParams({})}>
-              Change exercise
-            </button>
+        <>
+          <LexBubble
+            mood="cheer"
+            line={t("practice.lexWrap", { n: sessionTotal, streak: current?.streak ?? 0 })}
+            open={mascotOpen}
+            onOpen={setCoachOpen}
+            className="mascot-practice"
+          >
+            <div className="mascot-actions">
+              <button type="button" onClick={() => setParams({})}>
+                {t("practice.exercises")}
+              </button>
+              {mode === "weak" ? null : (
+                <Link className="button" to="/mistakes">
+                  {t("nav.mistakes")}
+                </Link>
+              )}
+            </div>
+          </LexBubble>
+          <div className="card empty">
+            <h2>{t("practice.caughtUp")}</h2>
+            <p className="muted">{t("practice.caughtUpHint")}</p>
+            <div className="form-actions" style={{ justifyContent: "center" }}>
+              <Link className="button primary" to="/">
+                {t("nav.dashboard")}
+              </Link>
+              <button type="button" onClick={() => setParams({})}>
+                {t("practice.exercises")}
+              </button>
+            </div>
           </div>
-        </div>
+        </>
       );
     }
 
+    const emptyLine =
+      mode === "weak"
+        ? t("practice.lexEmptyWeak")
+        : mode === "gap"
+          ? t("practice.lexEmptyGap")
+          : t("practice.lexEmptyDeck");
+
     return (
-      <div className="card empty">
-        <h2>
-          {mode === "weak"
-            ? "No weak words right now."
-            : mode === "gap"
-              ? "No gap-fill sentences yet."
-              : mode === "translation"
-                ? "No translations or definitions to practise."
-                : "Your vocabulary is empty."}
-        </h2>
-        <p className="muted">
-          {mode === "weak"
-            ? "Wrong answers from practice will show up in Mistakes, then you can drill them here."
-            : mode === "gap"
-              ? "Add an example sentence that contains the target word."
-              : "Add a word first, then come back to practise."}
-        </p>
-        <div className="form-actions" style={{ justifyContent: "center" }}>
-          <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
-            {mode === "weak" ? "Back to mistakes" : "Add a word"}
-          </Link>
-          <button type="button" onClick={() => setParams({})}>
-            Change exercise
-          </button>
+      <>
+        <LexBubble
+          mood="think"
+          line={emptyLine}
+          open={mascotOpen}
+          onOpen={setCoachOpen}
+          className="mascot-practice"
+        >
+          <div className="mascot-actions">
+            <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
+              {mode === "weak" ? t("nav.mistakes") : t("word.addTitle")}
+            </Link>
+          </div>
+        </LexBubble>
+        <div className="card empty">
+          <h2>
+            {mode === "weak"
+              ? t("practice.noWeak")
+              : mode === "gap"
+                ? t("practice.noGap")
+                : mode === "translation"
+                  ? t("practice.noTranslation")
+                  : t("practice.noWords")}
+          </h2>
+          <p className="muted">
+            {mode === "weak"
+              ? t("practice.noWeakHint")
+              : mode === "gap"
+                ? t("practice.noGapHint")
+                : t("practice.noWordsHint")}
+          </p>
+          <div className="form-actions" style={{ justifyContent: "center" }}>
+            <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
+              {mode === "weak" ? t("nav.mistakes") : t("word.addTitle")}
+            </Link>
+            <button type="button" onClick={() => setParams({})}>
+              {t("practice.exercises")}
+            </button>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -258,10 +303,7 @@ export default function Practice() {
         onAddWord={addRevealedWord}
         onRate={rate}
         mascotOpen={mascotOpen}
-        onMascotOpen={(open) => {
-          setMascotOpen(open);
-          writeMascotOpen(open);
-        }}
+        onMascotOpen={setCoachOpen}
       />
     </>
   );
@@ -269,8 +311,55 @@ export default function Practice() {
 
 function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
   const { t } = useT();
+  const { current } = useProfile();
+  const [open, setOpen] = useLexOpen();
+  const [due, setDue] = useState<number | null>(null);
+  const [weak, setWeak] = useState<number | null>(null);
+
+  useEffect(() => {
+    Promise.all([api.getDueWords(), api.getWeakWords()])
+      .then(([dueWords, weakWords]) => {
+        setDue(dueWords.length);
+        setWeak(weakWords.length);
+      })
+      .catch(() => {
+        setDue(0);
+        setWeak(0);
+      });
+  }, []);
+
+  const today = current?.practiceToday ?? 0;
+  const goal = current?.dailyGoal ?? 0;
+  let mood: MascotMood = "idle";
+  let line = t("practice.lexChoose");
+  let action: { label: string; run: () => void } | null = null;
+
+  if ((weak ?? 0) > 0) {
+    mood = "think";
+    line = t("practice.lexWeak", { n: weak ?? 0 });
+    action = { label: t("practice.lexStartWeak"), run: () => onStart("weak") };
+  } else if ((due ?? 0) > 0) {
+    mood = "think";
+    line = t("practice.lexDue", { n: due ?? 0 });
+    action = { label: t("practice.lexStartMixed"), run: () => onStart("mixed") };
+  } else if (due === 0 && weak === 0 && goal > 0 && today >= goal) {
+    mood = "cheer";
+    line = t("practice.lexGoal");
+  } else if (due === 0 && weak === 0) {
+    line = t("practice.lexQuiet");
+  }
+
   return (
     <>
+      <LexBubble mood={mood} line={line} open={open} onOpen={setOpen} className="mascot-practice">
+        {action ? (
+          <div className="mascot-actions">
+            <button className="primary" type="button" onClick={action.run}>
+              {action.label}
+            </button>
+          </div>
+        ) : null}
+      </LexBubble>
       <div className="eyebrow">{t("practice.eyebrow")}</div>
       <h1>{t("practice.title")}</h1>
       <p className="muted">{t("practice.hint")}</p>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 import { Mascot, type MascotMood } from "./mascot";
 
@@ -18,6 +18,15 @@ export function writeMascotOpen(open: boolean) {
   } catch {
     /* ignore private-mode storage */
   }
+}
+
+export function useLexOpen() {
+  const [open, setOpen] = useState(readMascotOpen);
+  function setCoachOpen(next: boolean) {
+    setOpen(next);
+    writeMascotOpen(next);
+  }
+  return [open, setCoachOpen] as const;
 }
 
 export function LexBubble({

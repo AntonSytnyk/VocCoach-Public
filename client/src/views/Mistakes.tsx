@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
+import { LexBubble, useLexOpen } from "../lex";
 import { Pronounce } from "../speak";
 import type { MistakeList, WeakWord } from "../types";
 
@@ -10,6 +11,7 @@ export default function Mistakes() {
   const [data, setData] = useState<MistakeList | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [mascotOpen, setCoachOpen] = useLexOpen();
 
   useEffect(() => {
     api
@@ -47,8 +49,35 @@ export default function Mistakes() {
     return <p className="muted">Loading mistakes…</p>;
   }
 
+  const worst = data.words[0];
+
   return (
     <>
+      <LexBubble
+        mood={worst ? "think" : "cheer"}
+        line={
+          worst
+            ? t("mistakes.lexWorst", { word: worst.word, n: worst.missCount })
+            : t("mistakes.lexEmpty")
+        }
+        open={mascotOpen}
+        onOpen={setCoachOpen}
+        className="mascot-practice"
+      >
+        {worst ? (
+          <div className="mascot-actions">
+            <Link className="button primary" to="/practice?mode=weak">
+              {t("mistakes.lexPractice")}
+            </Link>
+          </div>
+        ) : (
+          <div className="mascot-actions">
+            <Link className="button" to="/practice">
+              {t("dash.start")}
+            </Link>
+          </div>
+        )}
+      </LexBubble>
       <div className="eyebrow">{t("mistakes.eyebrow")}</div>
       <h1>{t("mistakes.title")}</h1>
       <p className="muted">
@@ -93,7 +122,7 @@ export default function Mistakes() {
       ) : (
         <div className="mistake-list">
           {data.words.map((word) => (
-            <article key={word.id} className="card mistake-card">
+            <article key={word.id} className={`card mistake-card${worst && word.id === worst.id ? " is-pick" : ""}`}>
               <div className="mistake-head">
                 <div>
                   <h2>

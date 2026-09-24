@@ -662,7 +662,8 @@ button.mascot-chip .mascot {
   font-weight: 750;
 }
 
-.extract-card.is-pick {
+.extract-card.is-pick,
+.mistake-card.is-pick {
   border-color: #95d5b2;
 }
 

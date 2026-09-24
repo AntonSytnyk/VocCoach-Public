@@ -4,6 +4,9 @@ import { api } from "../api";
 import { courseLanguage } from "../courses";
 import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
+import { LexBubble, useLexOpen } from "../lex";
+import { type MascotMood } from "../mascot";
+import { markPicks, rankFreshPicks } from "../picks";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
 import type { ExtractedWord, ExtractResult } from "../types";
@@ -17,6 +20,7 @@ type RowStatus = "idle" | "adding" | "saved" | "error";
 
 type Row = ExtractedWord & {
   selected: boolean;
+  recommended?: boolean;
   status: RowStatus;
   message: string;
   definition?: string;
@@ -36,6 +40,7 @@ export default function FromText() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [addingAll, setAddingAll] = useState(false);
+  const [mascotOpen, setCoachOpen] = useLexOpen();
 
   const selected = useMemo(
     () => (rows ?? []).filter((row) => row.selected && !row.alreadyKnown && row.status !== "saved"),
@@ -48,12 +53,13 @@ export default function FromText() {
     setBusy(true);
     try {
       const result = await api.extractWords(text);
+      const picked = rankFreshPicks(result.words);
       setSource(result.source);
       setRows(
-        result.words.map((item) => ({
+        markPicks(result.words, picked).map((item) => ({
           ...item,
-          selected: !item.alreadyKnown,
-          status: "idle",
+          selected: Boolean(item.recommended) && !item.alreadyKnown,
+          status: "idle" as RowStatus,
           message: "",
         })),
       );
@@ -155,8 +161,25 @@ export default function FromText() {
     setAddingAll(false);
   }
 
+  function applyLexPicks() {
+    setRows(
+      (current) =>
+        current?.map((row) => ({
+          ...row,
+          selected: Boolean(row.recommended) && !row.alreadyKnown && row.status !== "saved",
+        })) ?? null,
+    );
+  }
+
   return (
     <>
+      <LexExtract
+        busy={busy}
+        rows={rows}
+        open={mascotOpen}
+        onOpen={setCoachOpen}
+        onApply={applyLexPicks}
+      />
       <div className="eyebrow">{t("from.eyebrow")}</div>
       <h1>{t("from.title")}</h1>
       <p className="muted">
@@ -210,7 +233,7 @@ export default function FromText() {
               </div>
               <div className="extract-list">
                 {rows.map((row) => (
-                  <article key={row.word} className={`card extract-card${row.alreadyKnown ? " is-known" : ""}${row.status === "saved" ? " is-saved" : ""}`}>
+                  <article key={row.word} className={`card extract-card${row.alreadyKnown ? " is-known" : ""}${row.status === "saved" ? " is-saved" : ""}${row.recommended && !row.alreadyKnown ? " is-pick" : ""}`}>
                     <label className="extract-pick">
                       <input
                         type="checkbox"
@@ -224,6 +247,9 @@ export default function FromText() {
                       </span>
                     </label>
                     <SpeakButton text={row.word} courseCode={current?.courseCode} />
+                    {row.recommended && !row.alreadyKnown && row.status !== "saved" ? (
+                      <p className="lex-pick">{t("from.lexBadge")}</p>
+                    ) : null}
                     {row.excerpt ? <p className="extract-excerpt">{row.excerpt}</p> : null}
                     {row.ipa || row.definition || row.example ? (
                       <div className="extract-context">
@@ -267,5 +293,54 @@ export default function FromText() {
         </div>
       ) : null}
     </>
+  );
+}
+
+function LexExtract({
+  busy,
+  rows,
+  open,
+  onOpen,
+  onApply,
+}: {
+  busy: boolean;
+  rows: Row[] | null;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  onApply: () => void;
+}) {
+  const { t } = useT();
+  const picks = (rows ?? []).filter((row) => row.recommended && !row.alreadyKnown);
+  const saved = (rows ?? []).filter((row) => row.status === "saved").length;
+  let mood: MascotMood = "idle";
+  let line = t("from.lexIdle");
+
+  if (busy) {
+    mood = "think";
+    line = t("from.lexBusy");
+  } else if (rows && !rows.length) {
+    mood = "think";
+    line = t("from.lexEmpty");
+  } else if (rows && saved > 0 && picks.every((row) => row.status === "saved")) {
+    mood = "cheer";
+    line = t("from.lexDone", { n: saved });
+  } else if (rows) {
+    mood = "think";
+    line = t("from.lexPicks", {
+      n: picks.length,
+      words: picks.map((row) => row.word).join(", ") || "—",
+    });
+  }
+
+  return (
+    <LexBubble mood={mood} line={line} open={open} onOpen={onOpen} className="mascot-practice">
+      {rows && picks.some((row) => row.status !== "saved") ? (
+        <div className="mascot-actions">
+          <button type="button" onClick={onApply}>
+            {t("from.lexApply")}
+          </button>
+        </div>
+      ) : null}
+    </LexBubble>
   );
 }

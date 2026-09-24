@@ -225,7 +225,7 @@ async function extractWithPollinations(text: string, courseCode: string, nativeL
         ],
       }),
     },
-    25_000,
+    12_000,
   );
   const body = (await res.json().catch(() => ({}))) as {
     error?: { message?: string };
