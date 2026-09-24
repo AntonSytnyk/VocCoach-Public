@@ -6,6 +6,10 @@ export type SuggestedWord = {
   translation: string;
   topic: string;
   alreadyKnown: boolean;
+  definition: string;
+  example: string;
+  why: string;
+  recommended: boolean;
 };
 
 export type SuggestResult = {
@@ -23,7 +27,16 @@ const hits = new Map<number, number[]>();
 const recent = new Map<number, string[]>();
 
 type BankItem = { word: string; topic: string };
-type RawCandidate = { word: string; translation: string; topic: string };
+type RawCandidate = {
+  word: string;
+  translation: string;
+  topic: string;
+  definition?: string;
+  example?: string;
+  why?: string;
+};
+
+export const PICK_LIMIT = 5;
 
 const BANK: Record<string, Record<CefrLevel, BankItem[]>> = {
   en: {
@@ -332,7 +345,7 @@ export async function suggestWords(input: {
 
   for (const attempt of attempts) {
     try {
-      const words = finalize(await attempt(), known, topic);
+      const words = decoratePicks(finalize(await attempt(), known, topic));
       const need = topic ? 4 : 6;
       if (words.filter((item) => !item.alreadyKnown).length >= need) {
         remember(input.profileId, words);
@@ -343,9 +356,37 @@ export async function suggestWords(input: {
     }
   }
 
-  const words = finalize(bankCandidates(courseCode, level, topic), known, topic);
+  const words = decoratePicks(finalize(bankCandidates(courseCode, level, topic), known, topic));
   remember(input.profileId, words);
   return { words, level, topic, source: "bank" };
+}
+
+export function rankPicks(words: SuggestedWord[], limit = PICK_LIMIT) {
+  return words
+    .filter((item) => !item.alreadyKnown)
+    .map((item, index) => ({ item, score: pickScore(item, index) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((row) => row.item);
+}
+
+function decoratePicks(words: SuggestedWord[]) {
+  const picked = new Set(rankPicks(words).map((item) => normalize(item.word)));
+  return words.map((item) => ({
+    ...item,
+    recommended: picked.has(normalize(item.word)),
+  }));
+}
+
+function pickScore(item: SuggestedWord, index: number) {
+  const tokens = item.word.trim().split(/\s+/).filter(Boolean).length;
+  return (
+    (item.translation ? 3 : 0) +
+    (item.why ? 3 : 0) +
+    (item.definition ? 2 : 0) +
+    (tokens === 1 ? 1 : 0) +
+    Math.max(0, 8 - index) * 0.25
+  );
 }
 
 function remember(profileId: number, words: SuggestedWord[]) {
@@ -367,8 +408,12 @@ function finalize(rows: RawCandidate[], known: Set<string>, topic: string): Sugg
     result.push({
       word,
       translation: clip(row.translation, 80),
+      definition: clip(row.definition ?? "", 180),
+      example: clip(row.example ?? "", 180),
+      why: clip(row.why ?? "", 140),
       topic: topic || rowTopic,
       alreadyKnown: known.has(key),
+      recommended: false,
     });
     if (result.length >= MAX_WORDS) break;
   }
@@ -402,7 +447,14 @@ function bankCandidates(courseCode: string, level: CefrLevel, topic: string): Ra
     }
     source.push(...shuffle(batch));
   }
-  return source.map((item) => ({ word: item.word, translation: "", topic: item.topic }));
+  return source.map((item) => ({
+    word: item.word,
+    translation: "",
+    topic: item.topic,
+    definition: "",
+    example: "",
+    why: "",
+  }));
 }
 
 function promptFor(
@@ -430,6 +482,9 @@ Return JSON only:
     {
       "word": "one ${language} word or short phrase",
       "translation": "short ${native.name} translation",
+      "definition": "short ${language} meaning a ${level} learner understands",
+      "example": "one natural ${language} sentence that contains the exact word",
+      "why": "one short ${native.name} reason to learn it now",
       "topic": "${topic || "work, travel, feelings, everyday, study or news"}"
     }
   ]
@@ -440,7 +495,9 @@ Rules:
 - every word must be genuine ${language} a ${level} learner can actually use
 - do not invent obscure academic jargon or rare literary words
 - skip names, numbers and function words
-- keep translations short`;
+- keep translations, definitions and why-lines short
+- definition must be ${language}${courseCode === "pl" ? ", never English" : ""}
+- why must be ${native.name}`;
 }
 
 function parseCandidates(raw: string): RawCandidate[] {
@@ -452,6 +509,9 @@ function parseCandidates(raw: string): RawCandidate[] {
       return {
         word: String(row.word ?? row.lemma ?? "").trim(),
         translation: String(row.translation ?? "").trim(),
+        definition: String(row.definition ?? row.meaning ?? "").trim(),
+        example: String(row.example ?? row.sentence ?? "").trim(),
+        why: String(row.why ?? row.reason ?? "").trim(),
         topic: String(row.topic ?? "").trim().toLowerCase(),
       };
     })
@@ -546,7 +606,7 @@ async function suggestWithPollinations(
         ],
       }),
     },
-    25_000,
+    12_000,
   );
   const body = (await res.json().catch(() => ({}))) as {
     error?: { message?: string };

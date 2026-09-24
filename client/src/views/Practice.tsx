@@ -13,27 +13,10 @@ import {
   type Exercise,
   type PracticeMode,
 } from "../practice/exercises";
-import { Mascot, type MascotMood } from "../mascot";
+import { LexBubble, readMascotOpen, writeMascotOpen } from "../lex";
+import { type MascotMood } from "../mascot";
 import { Pronounce, SpeakButton, speak } from "../speak";
 import type { Rating, Word } from "../types";
-
-const MASCOT_KEY = "vc_mascot_open";
-
-function readMascotOpen() {
-  try {
-    return localStorage.getItem(MASCOT_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-function writeMascotOpen(open: boolean) {
-  try {
-    localStorage.setItem(MASCOT_KEY, open ? "1" : "0");
-  } catch {
-    /* ignore private-mode storage */
-  }
-}
 
 const ratings: { value: Rating; label: string }[] = [
   { value: "Again", label: "❌ Again" },
@@ -713,29 +696,7 @@ function LexCoach({
     line = t("practice.lexHint", { hint: prefix });
   }
 
-  if (!open) {
-    return (
-      <button type="button" className="mascot-chip" onClick={() => onOpen(true)}>
-        <Mascot mood={mood} size={48} />
-        <span>{t("dash.mascotShow")}</span>
-      </button>
-    );
-  }
-
-  return (
-    <div className="mascot-row mascot-practice">
-      <Mascot mood={mood} size={96} />
-      <div className="mascot-bubble">
-        <div className="mascot-bubble-head">
-          <strong>Lex</strong>
-          <button type="button" className="mascot-toggle" onClick={() => onOpen(false)}>
-            {t("dash.mascotHide")}
-          </button>
-        </div>
-        <p>{line}</p>
-      </div>
-    </div>
-  );
+  return <LexBubble mood={mood} line={line} open={open} onOpen={onOpen} className="mascot-practice" />;
 }
 
 function AddWordOffer({

@@ -644,6 +644,28 @@ button.mascot-chip .mascot {
   animation: none;
 }
 
+.mascot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lex-pick {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent2);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.extract-card.is-pick {
+  border-color: #95d5b2;
+}
+
 .mascot-bubble::before {
   content: "";
   position: absolute;

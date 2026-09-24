@@ -1,5 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allowSuggest, parseLevel, parseTopic, suggestWords } from "../src/suggest.js";
+import { allowSuggest, parseLevel, parseTopic, rankPicks, suggestWords } from "../src/suggest.js";
+import type { SuggestedWord } from "../src/suggest.js";
+
+function pickWord(partial: Partial<SuggestedWord> & Pick<SuggestedWord, "word">): SuggestedWord {
+  return {
+    translation: "",
+    topic: "travel",
+    alreadyKnown: false,
+    definition: "",
+    example: "",
+    why: "",
+    recommended: false,
+    ...partial,
+  };
+}
 
 function aiResponse(words: { word: string; translation: string; topic: string }[]) {
   return {
@@ -111,5 +125,26 @@ describe("suggestWords", () => {
     const fresh = result.words.filter((item) => !item.alreadyKnown);
     expect(known.every((word) => ["bus", "train"].includes(word))).toBe(true);
     expect(fresh[0]?.alreadyKnown).not.toBe(true);
+    expect(result.words.filter((item) => item.recommended).length).toBeLessThanOrEqual(5);
+    expect(result.words.filter((item) => item.recommended).every((item) => !item.alreadyKnown)).toBe(true);
+  });
+});
+
+describe("rankPicks", () => {
+  it("skips known words and prefers ones with why + translation", () => {
+    const picks = rankPicks([
+      pickWord({ word: "bus", alreadyKnown: true, translation: "автобус", why: "already" }),
+      pickWord({ word: "hotel", translation: "отель", why: "нужен в поездке", definition: "a place to stay" }),
+      pickWord({ word: "map" }),
+      pickWord({ word: "very long phrase here", translation: "фраза" }),
+      pickWord({ word: "ticket", translation: "билет", why: "на вокзале" }),
+      pickWord({ word: "train", translation: "поезд" }),
+      pickWord({ word: "taxi", translation: "такси", why: "по городу" }),
+      pickWord({ word: "luggage", translation: "багаж", why: "в аэропорту" }),
+    ]);
+    expect(picks.map((item) => item.word)).not.toContain("bus");
+    expect(picks).toHaveLength(5);
+    expect(picks[0]?.word).toBe("hotel");
+    expect(picks.some((item) => item.word === "map")).toBe(false);
   });
 });

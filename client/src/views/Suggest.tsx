@@ -4,6 +4,8 @@ import { api } from "../api";
 import { courseLanguage } from "../courses";
 import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
+import { LexBubble, readMascotOpen, writeMascotOpen } from "../lex";
+import { type MascotMood } from "../mascot";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
 import { VOCAB_TOPICS } from "../topics";
@@ -35,6 +37,7 @@ export default function Suggest() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [addingAll, setAddingAll] = useState(false);
+  const [mascotOpen, setMascotOpen] = useState(readMascotOpen);
 
   const selected = useMemo(
     () => (rows ?? []).filter((row) => row.selected && !row.alreadyKnown && row.status !== "saved"),
@@ -51,7 +54,7 @@ export default function Suggest() {
       setRows(
         next.words.map((item) => ({
           ...item,
-          selected: !item.alreadyKnown,
+          selected: Boolean(item.recommended) && !item.alreadyKnown,
           status: "idle",
           message: "",
         })),
@@ -84,23 +87,23 @@ export default function Suggest() {
     );
     try {
       let translation = target.translation;
-      let definition = "";
-      let example = "";
+      let definition = target.definition || "";
+      let example = target.example || "";
       let wordLevel = level;
       let wordTopic = target.topic;
-      let notes = "";
+      let notes = target.why || "";
       let ipa = "";
       try {
         const context = await api.enrichWord({ word: target.word, level });
         translation = context.translation || translation;
-        definition = context.definition;
-        example = context.example;
+        definition = context.definition || definition;
+        example = context.example || example;
         wordLevel = context.level || wordLevel;
         wordTopic = context.topic || wordTopic;
-        notes = context.notes;
+        notes = context.notes || notes;
         ipa = context.ipa || "";
       } catch {
-        // Keep the suggested translation if context lookup fails.
+        // Keep the picker context if enrich fails.
       }
       const created = await api.createWord({
         word: target.word,
@@ -159,8 +162,31 @@ export default function Suggest() {
     setAddingAll(false);
   }
 
+  function applyLexPicks() {
+    setRows(
+      (currentRows) =>
+        currentRows?.map((row) => ({
+          ...row,
+          selected: Boolean(row.recommended) && !row.alreadyKnown && row.status !== "saved",
+        })) ?? null,
+    );
+  }
+
+  function setCoachOpen(open: boolean) {
+    setMascotOpen(open);
+    writeMascotOpen(open);
+  }
+
   return (
     <>
+      <LexPicker
+        busy={busy}
+        level={level}
+        rows={rows}
+        open={mascotOpen}
+        onOpen={setCoachOpen}
+        onApply={applyLexPicks}
+      />
       <div className="eyebrow">{t("suggest.eyebrow")}</div>
       <h1>{t("suggest.title")}</h1>
       <p className="muted">
@@ -227,7 +253,7 @@ export default function Suggest() {
                 {rows.map((row) => (
                   <article
                     key={row.word}
-                    className={`card extract-card${row.alreadyKnown ? " is-known" : ""}${row.status === "saved" ? " is-saved" : ""}`}
+                    className={`card extract-card${row.alreadyKnown ? " is-known" : ""}${row.status === "saved" ? " is-saved" : ""}${row.recommended && !row.alreadyKnown ? " is-pick" : ""}`}
                   >
                     <label className="extract-pick">
                       <input
@@ -242,6 +268,9 @@ export default function Suggest() {
                       </span>
                     </label>
                     <SpeakButton text={row.word} courseCode={current?.courseCode} />
+                    {row.recommended && !row.alreadyKnown && row.status !== "saved" ? (
+                      <p className="lex-pick">{t("suggest.lexBadge")}</p>
+                    ) : null}
                     {row.topic ? (
                       <p className="muted small">
                         {TOPICS.includes(row.topic as (typeof TOPICS)[number])
@@ -249,6 +278,7 @@ export default function Suggest() {
                           : row.topic}
                       </p>
                     ) : null}
+                    {row.why && row.status !== "saved" ? <p className="extract-definition">{row.why}</p> : null}
                     {row.ipa || row.definition || row.example ? (
                       <div className="extract-context">
                         {row.ipa ? <p className="ipa">{row.ipa}</p> : null}
@@ -295,5 +325,56 @@ export default function Suggest() {
         </div>
       ) : null}
     </>
+  );
+}
+
+function LexPicker({
+  busy,
+  level,
+  rows,
+  open,
+  onOpen,
+  onApply,
+}: {
+  busy: boolean;
+  level: CefrLevel;
+  rows: Row[] | null;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  onApply: () => void;
+}) {
+  const { t } = useT();
+  const picks = (rows ?? []).filter((row) => row.recommended && !row.alreadyKnown);
+  const saved = (rows ?? []).filter((row) => row.status === "saved").length;
+  let mood: MascotMood = "idle";
+  let line = t("suggest.lexIdle");
+
+  if (busy) {
+    mood = "think";
+    line = t("suggest.lexBusy", { level });
+  } else if (rows && !rows.length) {
+    mood = "think";
+    line = t("suggest.lexEmpty");
+  } else if (rows && saved > 0 && picks.every((row) => row.status === "saved")) {
+    mood = "cheer";
+    line = t("suggest.lexDone", { n: saved });
+  } else if (rows) {
+    mood = "think";
+    line = t("suggest.lexPicks", {
+      n: picks.length,
+      words: picks.map((row) => row.word).join(", ") || "—",
+    });
+  }
+
+  return (
+    <LexBubble mood={mood} line={line} open={open} onOpen={onOpen} className="mascot-practice">
+      {rows && picks.some((row) => row.status !== "saved") ? (
+        <div className="mascot-actions">
+          <button type="button" onClick={onApply}>
+            {t("suggest.lexApply")}
+          </button>
+        </div>
+      ) : null}
+    </LexBubble>
   );
 }

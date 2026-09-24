@@ -172,6 +172,10 @@ export type SuggestedWord = {
   translation: string;
   topic: string;
   alreadyKnown: boolean;
+  definition?: string;
+  example?: string;
+  why?: string;
+  recommended?: boolean;
 };
 
 export type SuggestResult = {
