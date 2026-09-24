@@ -7,6 +7,7 @@ import {
   createSessionToken,
   hashPassword,
   readCookie,
+  requireAuth,
   setSessionCookie,
   verifyPassword,
 } from "./guard.js";
@@ -20,6 +21,7 @@ type UserRow = {
   email: string;
   name: string;
   created_at: string | Date;
+  password_hash?: string | null;
 };
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
@@ -42,6 +44,7 @@ function mapUser(row: UserRow) {
     email: row.email,
     name: row.name,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(row.created_at).toISOString(),
+    hasPassword: Boolean(row.password_hash),
   };
 }
 
@@ -94,7 +97,7 @@ authRouter.get(
     }
 
     const found = await query<UserRow>(
-      `SELECT u.id, u.email, u.name, u.created_at
+      `SELECT u.id, u.email, u.name, u.created_at, u.password_hash
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -133,7 +136,7 @@ authRouter.post(
     const created = await query<UserRow>(
       `INSERT INTO users (email, password_hash, name)
        VALUES ($1, $2, $3)
-       RETURNING id, email, name, created_at`,
+       RETURNING id, email, name, created_at, password_hash`,
       [email, await hashPassword(password), name],
     );
     const user = created.rows[0];
@@ -182,3 +185,113 @@ authRouter.post(
     res.status(204).end();
   }),
 );
+
+authRouter.patch(
+  "/me",
+  requireAuth,
+  wrap(async (req, res) => {
+    const found = await query<UserRow>(
+      "SELECT id, email, name, password_hash, created_at FROM users WHERE id = $1",
+      [req.userId],
+    );
+    const user = found.rows[0];
+    if (!user) {
+      res.status(401).json({ error: "Sign in required" });
+      return;
+    }
+
+    const name = text(req.body?.name) || user.name;
+    const email = req.body?.email !== undefined ? normalizeEmail(req.body.email) : user.email;
+    const currentPassword = String(req.body?.currentPassword ?? "");
+    const newPassword = String(req.body?.newPassword ?? "");
+    const emailChanged = email !== user.email;
+    const passwordChanged = Boolean(newPassword);
+
+    if (!name) {
+      res.status(400).json({ error: "Name is required" });
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      res.status(400).json({ error: "Enter a valid email" });
+      return;
+    }
+    if ((emailChanged || passwordChanged) && !user.password_hash) {
+      res.status(400).json({ error: "This account uses Google. Change email or password there." });
+      return;
+    }
+    if (emailChanged || passwordChanged) {
+      if (!(await verifyPassword(currentPassword, user.password_hash))) {
+        res.status(401).json({ error: "Wrong current password" });
+        return;
+      }
+    }
+    if (passwordChanged && newPassword.length < 8) {
+      res.status(400).json({ error: "Password must be at least 8 characters" });
+      return;
+    }
+    if (emailChanged) {
+      const taken = await query<{ id: number }>("SELECT id FROM users WHERE email = $1 AND id <> $2", [
+        email,
+        user.id,
+      ]);
+      if (taken.rows[0]) {
+        res.status(409).json({ error: "An account with this email already exists" });
+        return;
+      }
+    }
+
+    const passwordHash = passwordChanged ? await hashPassword(newPassword) : user.password_hash;
+    const updated = await query<UserRow>(
+      `UPDATE users
+       SET name = $1, email = $2, password_hash = $3
+       WHERE id = $4
+       RETURNING id, email, name, created_at, password_hash`,
+      [name, email, passwordHash, user.id],
+    );
+    res.json({ user: mapUser(updated.rows[0]) });
+  }),
+);
+
+authRouter.delete(
+  "/me",
+  requireAuth,
+  wrap(async (req, res) => {
+    const found = await query<UserRow>(
+      "SELECT id, email, name, password_hash, created_at FROM users WHERE id = $1",
+      [req.userId],
+    );
+    const user = found.rows[0];
+    if (!user) {
+      res.status(401).json({ error: "Sign in required" });
+      return;
+    }
+
+    if (user.password_hash) {
+      if (!(await verifyPassword(String(req.body?.currentPassword ?? ""), user.password_hash))) {
+        res.status(401).json({ error: "Wrong current password" });
+        return;
+      }
+    } else if (normalizeEmail(req.body?.confirmEmail) !== user.email) {
+      res.status(400).json({ error: "Type your email to confirm" });
+      return;
+    }
+
+    await deleteUserAccount(user.id);
+    clearSessionCookie(res);
+    res.status(204).end();
+  }),
+);
+
+async function deleteUserAccount(userId: number) {
+  const profiles = await query<{ id: number }>("SELECT id FROM profiles WHERE user_id = $1", [userId]);
+  const ids = profiles.rows.map((row) => row.id);
+  if (ids.length) {
+    await query("DELETE FROM shares WHERE profile_id = ANY($1::int[])", [ids]);
+    await query("DELETE FROM mistakes WHERE profile_id = ANY($1::int[])", [ids]);
+    await query("DELETE FROM words WHERE profile_id = ANY($1::int[])", [ids]);
+    await query("DELETE FROM profile_courses WHERE profile_id = ANY($1::int[])", [ids]);
+    await query("DELETE FROM profiles WHERE user_id = $1", [userId]);
+  }
+  await query("DELETE FROM sessions WHERE user_id = $1", [userId]);
+  await query("DELETE FROM users WHERE id = $1", [userId]);
+}

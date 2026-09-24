@@ -8,6 +8,13 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, nativeLang?: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateAccount: (payload: {
+    name: string;
+    email?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) => Promise<void>;
+  deleteAccount: (payload: { currentPassword?: string; confirmEmail?: string }) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -38,6 +45,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async logout() {
         await api.logout();
+        setProfileId(null);
+        setUser(null);
+      },
+      async updateAccount(payload) {
+        const data = await api.updateAccount(payload);
+        setUser(data.user);
+      },
+      async deleteAccount(payload) {
+        await api.deleteAccount(payload);
         setProfileId(null);
         setUser(null);
       },

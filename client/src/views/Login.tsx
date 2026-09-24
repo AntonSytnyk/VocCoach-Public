@@ -41,9 +41,9 @@ export default function Login() {
 
   return (
     <div className="auth-page">
-      <div className="brand">
+      <Link to="/" className="brand">
         Vocabulary <span>Coach</span>
-      </div>
+      </Link>
       <div className="card auth-card">
         <div className="eyebrow">{t("auth.welcome")}</div>
         <h1>{t("auth.signIn")}</h1>

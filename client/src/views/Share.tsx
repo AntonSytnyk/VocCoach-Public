@@ -70,9 +70,9 @@ export default function Share() {
 
   return (
     <div className="share-page">
-      <div className="brand">
+      <Link to="/" className="brand">
         Vocabulary <span>Coach</span>
-      </div>
+      </Link>
       {error && !deck ? (
         <div className="card empty">{error}</div>
       ) : !deck || !ready ? (

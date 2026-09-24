@@ -54,9 +54,9 @@ export default function Register() {
 
   return (
     <div className="auth-page">
-      <div className="brand">
+      <Link to="/" className="brand">
         Vocabulary <span>Coach</span>
-      </div>
+      </Link>
       <div className="card auth-card">
         <div className="eyebrow">{t("auth.getStarted")}</div>
         <h1>{t("auth.registerTitle")}</h1>

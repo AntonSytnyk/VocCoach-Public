@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import { useT } from "./i18n";
 import Layout from "./components/Layout";
+import Account from "./views/Account";
 import Courses from "./views/Courses";
 import Dashboard from "./views/Dashboard";
 import FromText from "./views/FromText";
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="/practice" element={<Practice />} />
           <Route path="/mistakes" element={<Mistakes />} />
           <Route path="/profiles" element={<Profiles />} />
+          <Route path="/settings" element={<Account />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

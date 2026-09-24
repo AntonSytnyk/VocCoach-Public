@@ -99,6 +99,21 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
+  updateAccount: (payload: {
+    name: string;
+    email?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) =>
+    request<{ user: AuthUser }>("/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteAccount: (payload: { currentPassword?: string; confirmEmail?: string }) =>
+    request<void>("/auth/me", {
+      method: "DELETE",
+      body: JSON.stringify(payload),
+    }),
   googleStatus: () => request<{ enabled: boolean }>("/auth/google/status"),
   getProfiles: () => request<Profile[]>("/profiles"),
   createProfile: (payload: {

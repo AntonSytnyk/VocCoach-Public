@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth";
 import { Avatar } from "../avatar";
 import { CourseFlag } from "../flag";
@@ -24,9 +24,9 @@ export default function Layout() {
   return (
     <>
       <header>
-        <div className="brand">
+        <Link to="/" className="brand" aria-label={t("nav.dashboard")}>
           Vocabulary <span>Coach</span>
-        </div>
+        </Link>
         <ScrollNav>
           {links.map((link) => (
             <NavLink
@@ -77,6 +77,12 @@ export default function Layout() {
             className={({ isActive }) => (isActive ? "button primary" : "button")}
           >
             {t("nav.profiles")}
+          </NavLink>
+          <NavLink
+            to="/settings"
+            className={({ isActive }) => (isActive ? "button primary" : "button")}
+          >
+            {t("nav.settings")}
           </NavLink>
           {user ? (
             <button type="button" onClick={() => void logout()}>
