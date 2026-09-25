@@ -1,5 +1,4 @@
 import type { Word } from "../types";
-import { courseLanguage } from "../courses";
 
 export type ExerciseType = "flashcard" | "choice" | "translation" | "gap" | "listen";
 export type PracticeMode = ExerciseType | "mixed" | "weak";
@@ -117,7 +116,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       word,
       type,
       prompt: word.word,
-      promptLabel: "Can you recall the meaning and use it in a sentence?",
+      promptLabel: "practice.flashPrompt",
     };
   }
 
@@ -128,9 +127,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       word,
       type,
       prompt,
-      promptLabel: word.definition
-        ? "Choose the word for this definition"
-        : `Choose the ${courseLanguage(word.courseCode)} word`,
+      promptLabel: word.definition ? "practice.choiceFromDef" : "practice.choiceCourseWord",
       choices: shuffle([word.word, ...distractors(word, library)]),
     };
   }
@@ -142,9 +139,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       word,
       type,
       prompt,
-      promptLabel: word.translation
-        ? `Type the ${courseLanguage(word.courseCode)} word`
-        : "Type the word that matches this definition",
+      promptLabel: word.translation ? "practice.typeCourseWord" : "practice.typeFromDef",
     };
   }
 
@@ -157,9 +152,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
       word,
       type,
       prompt: inSentence ? blankExample(sentence, lemma) || "" : "",
-      promptLabel: inSentence
-        ? "Listen to the sentence and type the word"
-        : "Listen and type the word",
+      promptLabel: inSentence ? "practice.listenSentence" : "practice.listenWord",
       audio: inSentence ? sentence : lemma,
     };
   }
@@ -170,7 +163,7 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
     word,
     type,
     prompt,
-    promptLabel: "Fill in the missing word",
+    promptLabel: "practice.gapPrompt",
   };
 }
 

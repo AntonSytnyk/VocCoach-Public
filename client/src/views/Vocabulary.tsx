@@ -7,6 +7,7 @@ import { useProfile } from "../profile";
 import { ShareBox } from "../ShareBox";
 import { SpeakButton } from "../speak";
 import { CEFR_LEVELS, type Word } from "../types";
+import { filterVocab, highlightParts } from "../vocabSearch";
 
 type VocabView = "cards" | "table";
 const VIEW_KEY = "vc_vocab_view";
@@ -48,20 +49,7 @@ export default function Vocabulary() {
     localStorage.setItem(VIEW_KEY, next);
   }
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return words.filter((word) => {
-      const matchesQuery =
-        !q ||
-        word.word.toLowerCase().includes(q) ||
-        word.translation.toLowerCase().includes(q) ||
-        word.definition.toLowerCase().includes(q) ||
-        word.example.toLowerCase().includes(q) ||
-        word.topic.toLowerCase().includes(q);
-      const matchesLevel = !level || word.level === level;
-      return matchesQuery && matchesLevel;
-    });
-  }, [words, search, level]);
+  const filtered = useMemo(() => filterVocab(words, search, level), [words, search, level]);
 
   async function remove(id: number) {
     if (!window.confirm(t("vocab.confirmDelete"))) return;
@@ -112,12 +100,29 @@ export default function Vocabulary() {
       <div className="eyebrow">{t("vocab.eyebrow")}</div>
       <h1>{t("vocab.title")}</h1>
       <div className="toolbar">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("vocab.search")}
-          style={{ maxWidth: 330 }}
-        />
+        <form className="search-live" role="search" onSubmit={(event) => event.preventDefault()}>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("vocab.search")}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            aria-label={t("vocab.search")}
+          />
+          {search ? (
+            <button
+              type="button"
+              className="search-live-clear"
+              onClick={() => setSearch("")}
+              aria-label={t("vocab.clearSearch")}
+            >
+              ×
+            </button>
+          ) : null}
+        </form>
         <select value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">{t("vocab.allLevels")}</option>
           {CEFR_LEVELS.map((item) => (
@@ -174,18 +179,31 @@ export default function Vocabulary() {
       ) : null}
       {notice ? <p className="muted">{notice}</p> : null}
       {error ? <p className="error">{error}</p> : null}
+      {search.trim() || level ? (
+        <p className="muted small search-live-count" aria-live="polite">
+          {t("vocab.found", { n: filtered.length, total: words.length })}
+        </p>
+      ) : null}
       {filtered.length === 0 ? (
         <div className="card empty">{t("vocab.empty")}</div>
       ) : view === "table" ? (
-        <VocabTable words={filtered} onRemove={remove} />
+        <VocabTable words={filtered} query={search} onRemove={remove} />
       ) : (
-        <VocabCards words={filtered} onRemove={remove} />
+        <VocabCards words={filtered} query={search} onRemove={remove} />
       )}
     </>
   );
 }
 
-function VocabCards({ words, onRemove }: { words: Word[]; onRemove: (id: number) => void }) {
+function VocabCards({
+  words,
+  query,
+  onRemove,
+}: {
+  words: Word[];
+  query: string;
+  onRemove: (id: number) => void;
+}) {
   const { t } = useT();
   return (
     <div className="vocab-list">
@@ -193,8 +211,12 @@ function VocabCards({ words, onRemove }: { words: Word[]; onRemove: (id: number)
         <article key={word.id} className="card vocab-card">
           <div className="vocab-card-head">
             <div>
-              <WordHead word={word} />
-              {word.topic ? <span className="muted small">{word.topic}</span> : null}
+              <WordHead word={word} query={query} />
+              {word.topic ? (
+                <span className="muted small">
+                  <Hit text={word.topic} query={query} />
+                </span>
+              ) : null}
             </div>
             <div className="vocab-meta">
               <span className="badge">{word.level}</span>
@@ -203,7 +225,7 @@ function VocabCards({ words, onRemove }: { words: Word[]; onRemove: (id: number)
               </span>
             </div>
           </div>
-          <WordContext word={word} />
+          <WordContext word={word} query={query} />
           <div className="form-actions">
             <Link className="button" to={`/words/${word.id}`}>
               {t("vocab.edit")}
@@ -218,7 +240,15 @@ function VocabCards({ words, onRemove }: { words: Word[]; onRemove: (id: number)
   );
 }
 
-function VocabTable({ words, onRemove }: { words: Word[]; onRemove: (id: number) => void }) {
+function VocabTable({
+  words,
+  query,
+  onRemove,
+}: {
+  words: Word[];
+  query: string;
+  onRemove: (id: number) => void;
+}) {
   const { t } = useT();
   return (
     <div className="card table-card">
@@ -236,16 +266,18 @@ function VocabTable({ words, onRemove }: { words: Word[]; onRemove: (id: number)
           {words.map((word) => (
             <tr key={word.id}>
               <td>
-                <WordHead word={word} />
+                <WordHead word={word} query={query} />
                 {word.topic ? (
                   <>
                     <br />
-                    <span className="muted small">{word.topic}</span>
+                    <span className="muted small">
+                      <Hit text={word.topic} query={query} />
+                    </span>
                   </>
                 ) : null}
               </td>
               <td>
-                <WordContext word={word} compact />
+                <WordContext word={word} query={query} compact />
               </td>
               <td>
                 <span className="badge">{word.level}</span>
@@ -273,11 +305,13 @@ function VocabTable({ words, onRemove }: { words: Word[]; onRemove: (id: number)
   );
 }
 
-function WordHead({ word }: { word: Word }) {
+function WordHead({ word, query }: { word: Word; query: string }) {
   return (
     <div className="vocab-word">
       <Link to={`/words/${word.id}`}>
-        <strong>{word.word}</strong>
+        <strong>
+          <Hit text={word.word} query={query} />
+        </strong>
       </Link>
       <SpeakButton text={word.word} courseCode={word.courseCode} />
       {word.ipa ? <span className="ipa">{word.ipa}</span> : null}
@@ -285,18 +319,41 @@ function WordHead({ word }: { word: Word }) {
   );
 }
 
-function WordContext({ word, compact }: { word: Word; compact?: boolean }) {
+function WordContext({ word, query, compact }: { word: Word; query: string; compact?: boolean }) {
   return (
     <>
       {word.translation ? (
-        <p className={compact ? "vocab-translation compact" : "vocab-translation"}>{word.translation}</p>
-      ) : null}
-      {word.definition ? <p className="vocab-definition">{word.definition}</p> : null}
-      {word.example ? (
-        <p className="vocab-example">
-          {word.example} <SpeakButton text={word.example} courseCode={word.courseCode} />
+        <p className={compact ? "vocab-translation compact" : "vocab-translation"}>
+          <Hit text={word.translation} query={query} />
         </p>
       ) : null}
+      {word.definition ? (
+        <p className="vocab-definition">
+          <Hit text={word.definition} query={query} />
+        </p>
+      ) : null}
+      {word.example ? (
+        <p className="vocab-example">
+          <Hit text={word.example} query={query} />{" "}
+          <SpeakButton text={word.example} courseCode={word.courseCode} />
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function Hit({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {highlightParts(text, query).map((part, index) =>
+        part.hit ? (
+          <mark key={`${part.text}-${index}`} className="search-hit">
+            {part.text}
+          </mark>
+        ) : (
+          <span key={`${part.text}-${index}`}>{part.text}</span>
+        ),
+      )}
     </>
   );
 }

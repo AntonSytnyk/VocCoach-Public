@@ -109,7 +109,7 @@ describe("buildSession", () => {
     const [exercise] = buildSession("translation", [overwhelmed], library);
     expect(exercise?.type).toBe("translation");
     expect(exercise?.prompt).toBe("перевод");
-    expect(exercise?.promptLabel).toContain("English");
+    expect(exercise?.promptLabel).toBe("practice.typeCourseWord");
   });
 
   it("uses the sentence as listen audio when the lemma is in the example", () => {

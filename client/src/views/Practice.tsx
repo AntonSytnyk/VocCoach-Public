@@ -17,6 +17,7 @@ import { LexBubble, useLexOpen } from "../lex";
 import { type MascotMood } from "../mascot";
 import { Pronounce, SpeakButton, speak } from "../speak";
 import type { Rating, Word } from "../types";
+import { normalizeSearch, unknownLemmas } from "../vocabSearch";
 
 const ratings: { value: Rating; label: string }[] = [
   { value: "Again", label: "❌ Again" },
@@ -47,8 +48,9 @@ export default function Practice() {
   const [checked, setChecked] = useState(false);
   const [correct, setCorrect] = useState(false);
   const [hintLevel, setHintLevel] = useState(0);
-  const [savedWord, setSavedWord] = useState(false);
-  const [savingWord, setSavingWord] = useState(false);
+  const [library, setLibrary] = useState<Word[]>([]);
+  const [savingLemma, setSavingLemma] = useState("");
+  const [addError, setAddError] = useState("");
   const [sessionTotal, setSessionTotal] = useState(0);
   const [mascotOpen, setCoachOpen] = useLexOpen();
 
@@ -64,8 +66,9 @@ export default function Practice() {
     resetCard();
 
     Promise.all([loadDue(mode), api.getWords()])
-      .then(([due, library]) => {
-        const session = buildSession(mode === "weak" ? "mixed" : mode, due, library);
+      .then(([due, words]) => {
+        setLibrary(words);
+        const session = buildSession(mode === "weak" ? "mixed" : mode, due, words);
         setQueue(session);
         setSessionTotal(session.length);
       })
@@ -83,8 +86,8 @@ export default function Practice() {
     setChecked(false);
     setCorrect(false);
     setHintLevel(0);
-    setSavedWord(false);
-    setSavingWord(false);
+    setSavingLemma("");
+    setAddError("");
   }
 
   function checkAnswer(answer: string) {
@@ -108,31 +111,56 @@ export default function Practice() {
     checkAnswer("");
   }
 
-  async function addRevealedWord() {
-    if (!queue?.length || savingWord || savedWord) return;
-    const word = queue[0].word;
-    setSavingWord(true);
+  async function addUnknown(lemma: string) {
+    if (!queue?.length || savingLemma || vocabHasNow(lemma)) return;
+    const target = queue[0].word;
+    const same = normalizeSearch(lemma) === normalizeSearch(target.word);
+    setSavingLemma(lemma);
+    setAddError("");
     try {
-      if (!word.id) {
-        await api.createWord({
-          word: word.word,
-          translation: word.translation,
-          definition: word.definition,
-          example: word.example,
-          level: word.level,
-          topic: word.topic,
-          source: word.source,
-          notes: word.notes,
-          ipa: word.ipa,
-        });
-        await refresh();
+      let translation = same ? target.translation : "";
+      let definition = same ? target.definition : "";
+      let example = same ? target.example : "";
+      let level = target.level;
+      let topic = same ? target.topic : "";
+      let notes = same ? target.notes : "";
+      let ipa = same ? target.ipa : "";
+      if (!same) {
+        try {
+          const context = await api.enrichWord({ word: lemma, level: current?.level ?? target.level });
+          translation = context.translation || translation;
+          definition = context.definition || definition;
+          example = context.example || example;
+          level = context.level || level;
+          topic = context.topic || topic;
+          notes = context.notes || notes;
+          ipa = context.ipa || ipa;
+        } catch {
+          /* keep a bare card if enrich fails */
+        }
       }
-      setSavedWord(true);
+      const created = await api.createWord({
+        word: same ? target.word : lemma,
+        translation,
+        definition,
+        example,
+        level,
+        topic,
+        source: same ? target.source || "Practice" : "Practice",
+        notes,
+        ipa,
+      });
+      setLibrary((words) => [...words, created]);
+      await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the word");
+      setAddError(err instanceof Error ? err.message : t("practice.addError"));
     } finally {
-      setSavingWord(false);
+      setSavingLemma("");
     }
+  }
+
+  function vocabHasNow(lemma: string) {
+    return unknownLemmas([lemma], library).length === 0;
   }
 
   async function rate(rating: Rating) {
@@ -171,7 +199,7 @@ export default function Practice() {
   }
 
   if (!queue) {
-    return <p className="muted">Loading practice…</p>;
+    return <p className="muted">{t("common.loading")}</p>;
   }
 
   if (!queue.length) {
@@ -275,9 +303,12 @@ export default function Practice() {
         </button>
         <span className="muted small">
           {t("practice.left", { n: queue.length })}
-          {current ? ` · 🔥 ${current.streak} · ${current.practiceToday}/${current.dailyGoal} today` : ""}
+          {current
+            ? ` · 🔥 ${current.streak} · ${t("practice.todayCount", { today: current.practiceToday, goal: current.dailyGoal })}`
+            : ""}
         </span>
       </div>
+      {addError ? <p className="error">{addError}</p> : null}
       <ExerciseCard
         key={`${exercise.word.id}-${exercise.type}`}
         exercise={exercise}
@@ -289,8 +320,8 @@ export default function Practice() {
         correct={correct}
         busy={busy}
         hintLevel={hintLevel}
-        savedWord={savedWord}
-        savingWord={savingWord}
+        unknownWords={unknownLemmas([exercise.word.word, ...(exercise.choices ?? [])], library)}
+        savingLemma={savingLemma}
         onReveal={() => setRevealed(true)}
         onDraft={setDraft}
         onPick={(value) => {
@@ -300,7 +331,7 @@ export default function Practice() {
         onCheck={() => checkAnswer(draft)}
         onHint={applyHint}
         onGiveUp={giveUp}
-        onAddWord={addRevealedWord}
+        onAddWord={addUnknown}
         onRate={rate}
         mascotOpen={mascotOpen}
         onMascotOpen={setCoachOpen}
@@ -385,8 +416,8 @@ function ExerciseCard({
   correct,
   busy,
   hintLevel,
-  savedWord,
-  savingWord,
+  unknownWords,
+  savingLemma,
   onReveal,
   onDraft,
   onPick,
@@ -407,21 +438,23 @@ function ExerciseCard({
   correct: boolean;
   busy: boolean;
   hintLevel: number;
-  savedWord: boolean;
-  savingWord: boolean;
+  unknownWords: string[];
+  savingLemma: string;
   onReveal: () => void;
   onDraft: (value: string) => void;
   onPick: (value: string) => void;
   onCheck: () => void;
   onHint: () => void;
   onGiveUp: () => void;
-  onAddWord: () => void;
+  onAddWord: (lemma: string) => void;
   onRate: (rating: Rating) => void;
   mascotOpen: boolean;
   onMascotOpen: (open: boolean) => void;
 }) {
   const { t } = useT();
   const word = exercise.word;
+  const lang = t(word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
+  const promptLabel = t(exercise.promptLabel, { lang });
   const showAnswer = exercise.type === "flashcard" ? revealed : checked;
   const ratingLabels: Record<Rating, string> = {
     Again: t("practice.again"),
@@ -441,6 +474,7 @@ function ExerciseCard({
         checked={checked}
         correct={correct}
         revealed={revealed}
+        unknownWords={unknownWords}
         open={mascotOpen}
         onOpen={onMascotOpen}
       />
@@ -449,7 +483,7 @@ function ExerciseCard({
         <>
           <div className="word">{word.word}</div>
           <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
-          <p className="muted">{exercise.promptLabel}</p>
+          <p className="muted">{promptLabel}</p>
           {!revealed ? (
             <button className="primary" onClick={onReveal}>
               {t("practice.reveal")}
@@ -460,7 +494,7 @@ function ExerciseCard({
 
       {exercise.type === "choice" ? (
         <>
-          <p className="muted">{exercise.promptLabel}</p>
+          <p className="muted">{promptLabel}</p>
           <div className="definition">{exercise.prompt}</div>
           <div className="options">
             {exercise.choices?.map((choice) => {
@@ -531,7 +565,9 @@ function ExerciseCard({
             <p className={correct ? "feedback ok" : "feedback bad"}>
               {correct
                 ? t("practice.correct")
-                : `${picked || draft ? `You wrote “${picked || draft}”. ` : ""}The word is “${word.word}”.`}
+                : picked || draft
+                  ? t("practice.wrongWrote", { answer: picked || draft, word: word.word })
+                  : t("practice.theWord", { word: word.word })}
             </p>
           ) : null}
           {exercise.type !== "flashcard" ? (
@@ -540,16 +576,22 @@ function ExerciseCard({
               <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
             </>
           ) : null}
-          <div className="definition">{word.definition || "No definition yet."}</div>
+          <div className="definition">{word.definition || t("practice.noDefinition")}</div>
           <p>
-            <strong>Translation:</strong> {word.translation || "—"}
+            <strong>{t("practice.translationLabel")}:</strong> {word.translation || "—"}
           </p>
           <p>
-            <em>{word.example || "No example yet."}</em>{" "}
-            {word.example ? <SpeakButton text={word.example} courseCode={word.courseCode} label="Listen to example" /> : null}
+            <em>{word.example || t("practice.noExample")}</em>{" "}
+            {word.example ? (
+              <SpeakButton text={word.example} courseCode={word.courseCode} label={t("practice.listenExample")} />
+            ) : null}
           </p>
-          {exercise.type !== "flashcard" && !correct ? (
-            <AddWordOffer saved={savedWord} saving={savingWord} onAdd={onAddWord} />
+          {showAnswer && unknownWords.length ? (
+            <AddWordOffer
+              words={unknownWords}
+              saving={savingLemma}
+              onAdd={onAddWord}
+            />
           ) : null}
           <div className="options">
             {ratings.map((item) => (
@@ -749,6 +791,7 @@ function LexCoach({
   checked,
   correct,
   revealed,
+  unknownWords,
   open,
   onOpen,
 }: {
@@ -757,6 +800,7 @@ function LexCoach({
   checked: boolean;
   correct: boolean;
   revealed: boolean;
+  unknownWords: string[];
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
@@ -779,7 +823,9 @@ function LexCoach({
     line = t("practice.lexCorrect");
   } else if (showAnswer) {
     mood = "think";
-    line = t("practice.lexReveal", { word });
+    line = unknownWords.length
+      ? t("practice.lexRevealAdd", { word })
+      : t("practice.lexReveal", { word });
   } else if (hintLevel > 0 && prefix) {
     mood = "think";
     line = t("practice.lexHint", { hint: prefix });
@@ -789,23 +835,28 @@ function LexCoach({
 }
 
 function AddWordOffer({
-  saved,
+  words,
   saving,
   onAdd,
 }: {
-  saved: boolean;
-  saving: boolean;
-  onAdd: () => void;
+  words: string[];
+  saving: string;
+  onAdd: (lemma: string) => void;
 }) {
   const { t } = useT();
-  if (saved) {
-    return <p className="feedback ok">{t("practice.addedToVocab")}</p>;
-  }
   return (
-    <div className="hint-actions">
-      <button className="primary" type="button" disabled={saving} onClick={onAdd}>
-        {saving ? t("practice.addingWord") : t("practice.addToVocab")}
-      </button>
+    <div className="hint-actions add-unknown">
+      {words.map((lemma) => (
+        <button
+          key={lemma}
+          className="primary"
+          type="button"
+          disabled={Boolean(saving)}
+          onClick={() => onAdd(lemma)}
+        >
+          {saving === lemma ? t("practice.addingWord") : t("practice.addWord", { word: lemma })}
+        </button>
+      ))}
     </div>
   );
 }
