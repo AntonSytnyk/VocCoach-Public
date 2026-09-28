@@ -1,7 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import { GoogleButton } from "../GoogleButton";
 import { useT } from "../i18n";
 import { PasswordField } from "../PasswordField";
 import { safeNext } from "../safeNext";
@@ -79,7 +78,6 @@ export default function Login() {
             </button>
           </div>
         </form>
-        <GoogleButton from="login" />
         <p className="muted small auth-switch">
           {t("auth.newHere")}{" "}
           <Link to={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}>

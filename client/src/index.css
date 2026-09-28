@@ -916,6 +916,113 @@ label {
   gap: 12px;
 }
 
+.admin-analytics-toolbar {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin: 16px 0 4px;
+}
+
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-field-grow {
+  grid-column: auto;
+}
+
+.admin-field-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.admin-field input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+}
+
+.admin-toolbar-btn {
+  min-height: 42px;
+  align-self: end;
+  white-space: nowrap;
+}
+
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+  padding: 4px 0 0;
+}
+
+.admin-metric {
+  text-align: center;
+  padding: 18px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent2) 6%, #fff);
+}
+
+.admin-metric strong {
+  display: block;
+  font-size: 32px;
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+
+.admin-signup-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-signup-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.admin-signup-list li:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.admin-signup-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.admin-signup-tag {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--accent) 12%, #fff);
+  color: var(--accent);
+}
+
+.admin-signup-status.ok {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2d6a4f;
+}
+
 .admin-search {
   display: flex;
   flex-wrap: wrap;
@@ -964,8 +1071,22 @@ label {
 
 @media (max-width: 720px) {
   .admin-grid,
-  .admin-grid-4 {
+  .admin-grid-4,
+  .admin-metrics {
     grid-template-columns: 1fr;
+  }
+
+  .admin-analytics-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-toolbar-btn {
+    width: 100%;
+  }
+
+  .admin-signup-meta {
+    align-items: flex-start;
+    text-align: left;
   }
 }
 

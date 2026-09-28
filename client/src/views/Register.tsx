@@ -1,7 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import { GoogleButton } from "../GoogleButton";
 import { useT } from "../i18n";
 import { type NativeLang } from "../languages";
 import { NativeLangPick } from "../NativeLangPick";
@@ -107,7 +106,6 @@ export default function Register() {
             </button>
           </div>
         </form>
-        <GoogleButton nativeLang={nativeLang} from="register" />
         <p className="muted small auth-switch">
           {t("auth.haveAccount")}{" "}
           <Link to={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>{t("auth.signIn")}</Link>

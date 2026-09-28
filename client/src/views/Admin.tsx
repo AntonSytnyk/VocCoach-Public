@@ -7,6 +7,25 @@ import type { AdminAnalytics, AdminOverview, AdminUser } from "../types";
 
 type AdminTab = "analytics" | "team";
 
+const LOCALE: Record<string, string> = {
+  en: "en-GB",
+  ru: "ru-RU",
+  uk: "uk-UA",
+  pl: "pl-PL",
+};
+
+function formatAccountCreated(iso: string, lang: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(LOCALE[lang] || "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function mapAdminError(message: string, t: (key: string) => string) {
   if (message.includes("own admin")) return t("admin.err.selfDemote");
   if (message.includes("At least one admin")) return t("admin.err.lastAdmin");
@@ -17,7 +36,7 @@ function mapAdminError(message: string, t: (key: string) => string) {
 }
 
 export default function Admin() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { user } = useAuth();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [accounts, setAccounts] = useState<AdminUser[]>([]);
@@ -168,14 +187,14 @@ export default function Admin() {
         <h2>{t("admin.analyticsTitle")}</h2>
         <p className="muted small">{t("admin.analyticsHint")}</p>
         <form
-          className="admin-search"
+          className="admin-analytics-toolbar"
           onSubmit={(event) => {
             event.preventDefault();
             void loadAnalytics();
           }}
         >
-          <label className="admin-inline-field">
-            <span className="muted small">{t("admin.analyticsDays")}</span>
+          <label className="admin-field">
+            <span className="admin-field-label">{t("admin.analyticsDays")}</span>
             <input
               type="number"
               min={1}
@@ -184,31 +203,35 @@ export default function Admin() {
               onChange={(event) => setAnalyticsDays(Number(event.target.value) || 7)}
             />
           </label>
-          <input
-            type="search"
-            value={analyticsCampaign}
-            onChange={(event) => setAnalyticsCampaign(event.target.value)}
-            placeholder={t("admin.analyticsCampaign")}
-            aria-label={t("admin.analyticsCampaign")}
-          />
-          <button type="submit" className="button primary">{t("admin.analyticsRefresh")}</button>
+          <label className="admin-field admin-field-grow">
+            <span className="admin-field-label">{t("admin.analyticsCampaign")}</span>
+            <input
+              type="search"
+              value={analyticsCampaign}
+              onChange={(event) => setAnalyticsCampaign(event.target.value)}
+              placeholder={t("admin.analyticsCampaignPlaceholder")}
+            />
+          </label>
+          <button type="submit" className="button primary admin-toolbar-btn">
+            {t("admin.analyticsRefresh")}
+          </button>
         </form>
         {analytics ? (
           <>
-            <div className="admin-grid admin-grid-4">
-              <article className="card admin-stat">
+            <div className="admin-metrics">
+              <article className="admin-metric">
                 <strong>{analytics.landings}</strong>
                 <span className="muted">{t("admin.analyticsLandings")}</span>
               </article>
-              <article className="card admin-stat">
+              <article className="admin-metric">
                 <strong>{analytics.signups}</strong>
                 <span className="muted">{t("admin.analyticsSignups")}</span>
               </article>
-              <article className="card admin-stat">
+              <article className="admin-metric">
                 <strong>{analytics.activatedPractice}</strong>
                 <span className="muted">{t("admin.analyticsActivated")}</span>
               </article>
-              <article className="card admin-stat">
+              <article className="admin-metric">
                 <strong>{analytics.activationRate}%</strong>
                 <span className="muted">{t("admin.analyticsActivationRate")}</span>
               </article>
@@ -236,19 +259,28 @@ export default function Admin() {
             {analytics.recentSignups.length > 0 ? (
               <>
                 <h3 className="admin-subtitle">{t("admin.analyticsRecent")}</h3>
-                <ul className="admin-list">
+                <ul className="admin-signup-list">
                   {analytics.recentSignups.map((row) => (
                     <li key={row.email}>
-                      <div>
+                      <div className="admin-user-main">
                         <strong>{row.name}</strong>
-                        <span className="muted small">
-                          {row.email}
-                          {row.campaign ? ` · ${row.campaign}` : ""}
+                        <span className="muted small">{row.email}</span>
+                        {row.campaign ? (
+                          <span className="admin-signup-tag">{row.campaign}</span>
+                        ) : null}
+                      </div>
+                      <div className="admin-signup-meta">
+                        <time className="muted small" dateTime={row.createdAt}>
+                          {formatAccountCreated(row.createdAt, lang)}
+                        </time>
+                        <span
+                          className={
+                            row.practiced ? "admin-signup-status ok" : "admin-signup-status muted small"
+                          }
+                        >
+                          {row.practiced ? t("admin.analyticsDidPractice") : t("admin.analyticsNoPractice")}
                         </span>
                       </div>
-                      <span className="muted small">
-                        {row.practiced ? t("admin.analyticsDidPractice") : t("admin.analyticsNoPractice")}
-                      </span>
                     </li>
                   ))}
                 </ul>
