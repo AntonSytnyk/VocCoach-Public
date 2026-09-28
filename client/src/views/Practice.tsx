@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
@@ -456,6 +456,16 @@ function ExerciseCard({
   const lang = t(word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
   const promptLabel = t(exercise.promptLabel, { lang });
   const showAnswer = exercise.type === "flashcard" ? revealed : checked;
+  const ratingsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showAnswer) return;
+    const timer = window.setTimeout(() => {
+      ratingsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [showAnswer]);
+
   const ratingLabels: Record<Rating, string> = {
     Again: t("practice.again"),
     Hard: t("practice.hard"),
@@ -593,7 +603,7 @@ function ExerciseCard({
               onAdd={onAddWord}
             />
           ) : null}
-          <div className="options">
+          <div className="options practice-ratings" ref={ratingsRef}>
             {ratings.map((item) => (
               <button key={item.value} disabled={busy} onClick={() => onRate(item.value)}>
                 {ratingLabels[item.value]}

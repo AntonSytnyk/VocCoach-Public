@@ -1414,6 +1414,10 @@ mark.search-hit {
   margin-top: 22px;
 }
 
+.practice-ratings {
+  scroll-margin-bottom: 32px;
+}
+
 .progress {
   height: 9px;
   background: #e8eee9;
