@@ -185,11 +185,51 @@ export type SuggestResult = {
   source: "ai" | "bank";
 };
 
+export type UserRole = "user" | "admin";
+
 export type AuthUser = {
   id: number;
   email: string;
   name: string;
   createdAt: string;
   hasPassword: boolean;
+  role: UserRole;
+};
+
+export type AdminOverview = {
+  users: number;
+  profiles: number;
+  words: number;
+  admins: { email: string; name: string; createdAt: string }[];
+  pendingAdmins: { email: string; grantedAt: string }[];
+  you: { email: string; name: string; role: UserRole };
+};
+
+export type AdminUser = {
+  id: number;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+};
+
+export type AdminAnalytics = {
+  days: number;
+  campaign: string | null;
+  since: string;
+  signups: number;
+  landings: number;
+  activatedPractice: number;
+  activationRate: number;
+  events: { name: string; count: number }[];
+  campaigns: { campaign: string; signups: number; practiced: number }[];
+  recentSignups: {
+    email: string;
+    name: string;
+    createdAt: string;
+    campaign: string | null;
+    source: string | null;
+    practiced: boolean;
+  }[];
 };
 

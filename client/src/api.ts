@@ -1,5 +1,8 @@
 import type {
   AiStatus,
+  AdminAnalytics,
+  AdminOverview,
+  AdminUser,
   AuthUser,
   CefrLevel,
   Course,
@@ -88,10 +91,38 @@ async function request<T>(path: string, options?: RequestInit, attempt = 0): Pro
 
 export const api = {
   me: () => request<{ user: AuthUser | null }>("/auth/me"),
-  register: (payload: { name: string; email: string; password: string; nativeLang?: string }) =>
+  recordLanding: (attribution: { source: string; medium: string; campaign: string } | null) =>
+    request<void>("/analytics/landing", {
+      method: "POST",
+      body: JSON.stringify({
+        attribution: attribution
+          ? {
+              utm_source: attribution.source,
+              utm_medium: attribution.medium,
+              utm_campaign: attribution.campaign,
+            }
+          : {},
+      }),
+    }),
+  register: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    nativeLang?: string;
+    attribution?: { source: string; medium: string; campaign: string } | null;
+  }) =>
     request<{ user: AuthUser }>("/auth/register", {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        attribution: payload.attribution
+          ? {
+              utm_source: payload.attribution.source,
+              utm_medium: payload.attribution.medium,
+              utm_campaign: payload.attribution.campaign,
+            }
+          : undefined,
+      }),
     }),
   login: (payload: { email: string; password: string }) =>
     request<{ user: AuthUser }>("/auth/login", {
@@ -115,6 +146,29 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   googleStatus: () => request<{ enabled: boolean }>("/auth/google/status"),
+  getAdminOverview: () => request<AdminOverview>("/admin/overview"),
+  searchAdminUsers: (q: string) =>
+    request<{ users: AdminUser[] }>(`/admin/users${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
+  setAdminUserRole: (id: number, role: "admin" | "user") =>
+    request<{ user: AdminUser }>(`/admin/users/${id}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
+  grantAdminByEmail: (email: string) =>
+    request<{ email: string }>("/admin/grants", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  revokeAdminGrant: (email: string) =>
+    request<void>("/admin/grants", {
+      method: "DELETE",
+      body: JSON.stringify({ email }),
+    }),
+  getAdminAnalytics: (days = 7, campaign = "") => {
+    const params = new URLSearchParams({ days: String(days) });
+    if (campaign.trim()) params.set("campaign", campaign.trim());
+    return request<AdminAnalytics>(`/admin/analytics?${params.toString()}`);
+  },
   getProfiles: () => request<Profile[]>("/profiles"),
   createProfile: (payload: {
     name: string;

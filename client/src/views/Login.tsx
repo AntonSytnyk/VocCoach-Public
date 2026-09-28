@@ -33,7 +33,13 @@ export default function Login() {
       navigate(next || "/");
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
-      setError(message === "use_google" ? t("auth.useGoogle") : message || t("auth.signIn"));
+      if (message === "use_google") {
+        setError(t("auth.useGoogle"));
+      } else if (message === "NETWORK" || message === "Request failed" || message.startsWith("Request failed (")) {
+        setError(t("auth.serverDown"));
+      } else {
+        setError(message || t("auth.signIn"));
+      }
     } finally {
       setBusy(false);
     }

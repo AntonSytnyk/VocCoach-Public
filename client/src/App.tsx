@@ -3,6 +3,7 @@ import { useAuth } from "./auth";
 import { useT } from "./i18n";
 import Layout from "./components/Layout";
 import Account from "./views/Account";
+import Admin from "./views/Admin";
 import Courses from "./views/Courses";
 import Dashboard from "./views/Dashboard";
 import FromText from "./views/FromText";
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/mistakes" element={<Mistakes />} />
           <Route path="/profiles" element={<Profiles />} />
           <Route path="/settings" element={<Account />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

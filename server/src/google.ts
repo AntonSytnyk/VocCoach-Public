@@ -1,9 +1,11 @@
 import type { Request, Response } from "express";
 import { randomBytes } from "node:crypto";
-import { enrollProfileInCourse } from "./courses.js";
+import { ensureUserProfile } from "./ensureUserProfile.js";
 import { query } from "./db.js";
+import { readAttributionFromRequest, trackProductEventSafe } from "./analytics.js";
 import { createSessionToken, setSessionCookie } from "./guard.js";
 import { parseNativeLang } from "./languages.js";
+import { shouldBeAdmin, syncAdminRole } from "./adminGrants.js";
 
 const OAUTH_COOKIE = "vc_oauth";
 const SCOPES = "openid email profile";
@@ -134,25 +136,47 @@ export async function finishGoogle(req: Request, res: Response) {
       const byEmail = await query<{ id: number }>("SELECT id FROM users WHERE email = $1", [email]);
       if (byEmail.rows[0]) {
         userId = byEmail.rows[0].id;
-        await query("UPDATE users SET google_id = $1, name = COALESCE(NULLIF(name, ''), $2) WHERE id = $3", [
-          info.sub,
-          name,
-          userId,
-        ]);
+        await query(
+          "UPDATE users SET google_id = $1, name = COALESCE(NULLIF(name, ''), $2) WHERE id = $3",
+          [info.sub, name, userId],
+        );
       } else {
+        const role = (await shouldBeAdmin(email)) ? "admin" : "user";
+        const attribution = readAttributionFromRequest(req);
         const created = await query<{ id: number }>(
-          `INSERT INTO users (email, password_hash, name, google_id)
-           VALUES ($1, NULL, $2, $3)
+          `INSERT INTO users (email, password_hash, name, google_id, role, signup_source, signup_medium, signup_campaign)
+           VALUES ($1, NULL, $2, $3, $4, $5, $6, $7)
            RETURNING id`,
-          [email, name, info.sub],
+          [
+            email,
+            name,
+            info.sub,
+            role,
+            attribution?.source ?? "",
+            attribution?.medium ?? "",
+            attribution?.campaign ?? "",
+          ],
         );
         userId = created.rows[0].id;
-        await ensureProfile(userId, name, localeLang);
+        await ensureUserProfile(userId, name, localeLang);
+        await trackProductEventSafe({
+          userId,
+          name: "signup_completed",
+          props: attribution
+            ? {
+                utm_source: attribution.source,
+                utm_medium: attribution.medium,
+                utm_campaign: attribution.campaign,
+                via: "google",
+              }
+            : { via: "google" },
+        });
       }
     }
 
     if (!userId) throw new Error("user");
-    await ensureProfile(userId, name, localeLang);
+    await ensureUserProfile(userId, name, localeLang);
+    await syncAdminRole(userId, email);
     setSessionCookie(res, await createSessionToken(userId));
     res.redirect(`${origin}/`);
   } catch (error) {
@@ -161,18 +185,3 @@ export async function finishGoogle(req: Request, res: Response) {
   }
 }
 
-async function ensureProfile(userId: number, name: string, nativeLang: string) {
-  const owned = await query<{ n: string | number }>("SELECT COUNT(*)::int AS n FROM users");
-  if (Number(owned.rows[0]?.n ?? 0) === 1) {
-    await query("UPDATE profiles SET user_id = $1 WHERE user_id IS NULL", [userId]);
-  }
-  const profiles = await query<{ id: number }>("SELECT id FROM profiles WHERE user_id = $1 LIMIT 1", [userId]);
-  if (profiles.rows[0]) return;
-  const created = await query<{ id: number }>(
-    `INSERT INTO profiles (name, level, avatar, course_code, native_lang, user_id)
-     VALUES ($1, 'B2', '', 'en', $2, $3)
-     RETURNING id`,
-    [name, nativeLang, userId],
-  );
-  await enrollProfileInCourse(created.rows[0].id, "en", true);
-}

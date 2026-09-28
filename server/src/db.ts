@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { BOOTSTRAP_ADMIN_EMAILS, normalizeRoleEmail } from "./roles.js";
 import { COURSES, insertStarterVocab, parseCourseCode, repairPolishDefinitions } from "./vocab.js";
 
 type QueryResult<T> = { rows: T[] };
@@ -15,6 +16,31 @@ type QueryFn = <T = Record<string, unknown>>(
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let queryImpl: QueryFn | null = null;
+let pgliteDb: PGlite | null = null;
+
+function removeStalePgliteLock(dataDir: string) {
+  const lock = path.join(dataDir, "postmaster.pid");
+  if (fs.existsSync(lock)) {
+    fs.unlinkSync(lock);
+  }
+}
+
+function quarantinePgliteData(dataDir: string) {
+  if (!fs.existsSync(dataDir)) return;
+  const entries = fs.readdirSync(dataDir);
+  if (entries.length === 0) return;
+  const backup = `${dataDir}.corrupt-${Date.now()}`;
+  fs.renameSync(dataDir, backup);
+  fs.mkdirSync(dataDir, { recursive: true });
+  console.warn(`PGlite data quarantined to ${backup}`);
+}
+
+async function openPglite(dataDir: string) {
+  removeStalePgliteLock(dataDir);
+  const db = new PGlite(dataDir);
+  await db.waitReady;
+  return db;
+}
 
 async function migrate(query: QueryFn) {
   await query(`
@@ -92,7 +118,35 @@ async function migrate(query: QueryFn) {
   await query("ALTER TABLE words ADD COLUMN IF NOT EXISTS ipa TEXT NOT NULL DEFAULT ''");
   await query("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL");
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT");
+  await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user'");
+  await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_source TEXT NOT NULL DEFAULT ''");
+  await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_medium TEXT NOT NULL DEFAULT ''");
+  await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_campaign TEXT NOT NULL DEFAULT ''");
+  await query(`
+    CREATE TABLE IF NOT EXISTS product_events (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INTEGER,
+      profile_id INTEGER,
+      name TEXT NOT NULL,
+      props JSONB NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await query(
+    "CREATE INDEX IF NOT EXISTS product_events_name_created_idx ON product_events (name, created_at DESC)",
+  );
+  await query("CREATE INDEX IF NOT EXISTS product_events_user_id_idx ON product_events (user_id)");
   await query("CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_idx ON users (google_id) WHERE google_id IS NOT NULL");
+  for (const email of BOOTSTRAP_ADMIN_EMAILS) {
+    await query("UPDATE users SET role = 'admin' WHERE lower(trim(email)) = $1", [normalizeRoleEmail(email)]);
+  }
+  await query(`
+    CREATE TABLE IF NOT EXISTS admin_grants (
+      email TEXT PRIMARY KEY,
+      granted_by INTEGER,
+      granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
   await query(`
     CREATE TABLE IF NOT EXISTS shares (
       token TEXT PRIMARY KEY,
@@ -179,12 +233,35 @@ export async function initDb() {
     return { engine: "postgresql" as const };
   }
 
+  if (pgliteDb && queryImpl) {
+    return { engine: "pglite" as const };
+  }
+
   const dataDir = path.join(__dirname, "..", "data", "vocabulary");
   fs.mkdirSync(dataDir, { recursive: true });
-  const db = new PGlite(dataDir);
-  await db.waitReady;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      pgliteDb = await openPglite(dataDir);
+      break;
+    } catch (error) {
+      lastError = error;
+      pgliteDb = null;
+      if (attempt === 0) {
+        quarantinePgliteData(dataDir);
+        fs.mkdirSync(dataDir, { recursive: true });
+        continue;
+      }
+      throw error;
+    }
+  }
+  if (!pgliteDb) {
+    throw lastError instanceof Error ? lastError : new Error("PGlite failed to start");
+  }
+
   queryImpl = async (text, params) => {
-    const result = await db.query(text, params);
+    const result = await pgliteDb!.query(text, params);
     return { rows: result.rows as Record<string, unknown>[] };
   };
   await migrate(queryImpl);

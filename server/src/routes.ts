@@ -14,6 +14,7 @@ import {
   weakCount,
 } from "./mistakes.js";
 import { RATINGS, scheduleReview } from "./srs.js";
+import { trackProductEventSafe } from "./analytics.js";
 import { recordPractice } from "./streak.js";
 import { CEFR_LEVELS, type CefrLevel, type Rating, type Word, type WordInput, type WordStatus } from "./types.js";
 
@@ -253,6 +254,12 @@ wordsRouter.post("/extract", wrap(async (req, res) => {
       level: profile.rows[0]?.level,
       knownWords: known.rows.map((row) => row.word),
     });
+    void trackProductEventSafe({
+      userId: req.userId,
+      profileId: scope.profileId,
+      name: "from_text_used",
+      props: { count: result.words?.length ?? 0 },
+    });
     res.json(result);
   } catch (error) {
     const status = Number((error as { status?: number }).status) || 502;
@@ -285,6 +292,12 @@ wordsRouter.post("/suggest", wrap(async (req, res) => {
       topic: parseTopic(req.body?.topic),
       knownWords: known.rows.map((row) => row.word),
       profileId: scope.profileId,
+    });
+    void trackProductEventSafe({
+      userId: req.userId,
+      profileId: scope.profileId,
+      name: "suggest_used",
+      props: { count: result.words?.length ?? 0 },
     });
     res.json(result);
   } catch (error) {
@@ -378,6 +391,15 @@ wordsRouter.post("/import", wrap(async (req, res) => {
     created.push(mapWord(result.rows[0]));
   }
 
+  if (created.length > 0) {
+    void trackProductEventSafe({
+      userId: req.userId,
+      profileId: scope.profileId,
+      name: "words_imported",
+      props: { added: created.length, skipped },
+    });
+  }
+
   res.json({ added: created.length, skipped, words: created });
 }));
 
@@ -410,6 +432,11 @@ wordsRouter.post("/", wrap(async (req, res) => {
       scope.courseCode,
     ],
   );
+  void trackProductEventSafe({
+    userId: req.userId,
+    profileId: scope.profileId,
+    name: "word_added",
+  });
   res.status(201).json(mapWord(result.rows[0]));
 }));
 

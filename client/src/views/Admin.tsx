@@ -1,0 +1,387 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { api } from "../api";
+import { useAuth } from "../auth";
+import { useT } from "../i18n";
+import type { AdminAnalytics, AdminOverview, AdminUser } from "../types";
+
+type AdminTab = "analytics" | "team";
+
+function mapAdminError(message: string, t: (key: string) => string) {
+  if (message.includes("own admin")) return t("admin.err.selfDemote");
+  if (message.includes("At least one admin")) return t("admin.err.lastAdmin");
+  if (message.includes("User not found")) return t("admin.err.notFound");
+  if (message.includes("bootstrap admin")) return t("admin.err.bootstrap");
+  if (message.includes("valid email")) return t("admin.err.badEmail");
+  return message;
+}
+
+export default function Admin() {
+  const { t } = useT();
+  const { user } = useAuth();
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [accounts, setAccounts] = useState<AdminUser[]>([]);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [roleError, setRoleError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [addEmail, setAddEmail] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [addOk, setAddOk] = useState("");
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
+  const [analyticsDays, setAnalyticsDays] = useState(7);
+  const [analyticsCampaign, setAnalyticsCampaign] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: AdminTab = searchParams.get("tab") === "analytics" ? "analytics" : "team";
+
+  function selectTab(next: AdminTab) {
+    const params = new URLSearchParams(searchParams);
+    if (next === "team") {
+      params.delete("tab");
+    } else {
+      params.set("tab", "analytics");
+    }
+    setSearchParams(params, { replace: true });
+  }
+
+  const loadOverview = useCallback(() => {
+    return api.getAdminOverview().then(setData);
+  }, []);
+
+  const loadUsers = useCallback((q: string) => {
+    return api.searchAdminUsers(q).then((res) => setAccounts(res.users));
+  }, []);
+
+  const loadAnalytics = useCallback(() => {
+    return api.getAdminAnalytics(analyticsDays, analyticsCampaign).then(setAnalytics);
+  }, [analyticsDays, analyticsCampaign]);
+
+  useEffect(() => {
+    loadOverview().catch((err: Error) => setError(err.message));
+    loadUsers("").catch((err: Error) => setError(err.message));
+  }, [loadOverview, loadUsers]);
+
+  useEffect(() => {
+    loadAnalytics().catch(() => setAnalytics(null));
+  }, [loadAnalytics]);
+
+  async function onSearch(event: React.FormEvent) {
+    event.preventDefault();
+    setRoleError("");
+    try {
+      await loadUsers(search);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onAddAdmin(event: React.FormEvent) {
+    event.preventDefault();
+    setRoleError("");
+    setAddOk("");
+    setAddBusy(true);
+    try {
+      const email = addEmail.trim();
+      await api.grantAdminByEmail(email);
+      setAddOk(t("admin.addAdminDone", { email }));
+      setAddEmail("");
+      await loadOverview();
+      await loadUsers(email);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setRoleError(mapAdminError(message, t));
+    } finally {
+      setAddBusy(false);
+    }
+  }
+
+  async function revokePending(email: string) {
+    setRoleError("");
+    setAddOk("");
+    try {
+      await api.revokeAdminGrant(email);
+      await loadOverview();
+      await loadUsers(search);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setRoleError(mapAdminError(message, t));
+    }
+  }
+
+  async function toggleRole(account: AdminUser) {
+    const next = account.role === "admin" ? "user" : "admin";
+    setRoleError("");
+    setBusyId(account.id);
+    try {
+      const { user: updated } = await api.setAdminUserRole(account.id, next);
+      setAccounts((list) => list.map((row) => (row.id === updated.id ? updated : row)));
+      await loadOverview();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setRoleError(mapAdminError(message, t));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (user?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+
+  if (error && !data) {
+    return <div className="card empty">{error}</div>;
+  }
+
+  if (!data) {
+    return <p className="muted">{t("common.loading")}</p>;
+  }
+
+  return (
+    <>
+      <div className="eyebrow">{t("admin.eyebrow")}</div>
+      <h1>{t("admin.title")}</h1>
+      <p className="muted">{t("admin.hint")}</p>
+
+      <div className="view-toggle admin-tabs" role="tablist" aria-label={t("admin.tabsLabel")}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "team"}
+          className={tab === "team" ? "selected" : ""}
+          onClick={() => selectTab("team")}
+        >
+          {t("admin.tabTeam")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "analytics"}
+          className={tab === "analytics" ? "selected" : ""}
+          onClick={() => selectTab("analytics")}
+        >
+          {t("admin.tabAnalytics")}
+        </button>
+      </div>
+
+      {tab === "analytics" ? (
+      <div className="card admin-tab-panel">
+        <h2>{t("admin.analyticsTitle")}</h2>
+        <p className="muted small">{t("admin.analyticsHint")}</p>
+        <form
+          className="admin-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void loadAnalytics();
+          }}
+        >
+          <label className="admin-inline-field">
+            <span className="muted small">{t("admin.analyticsDays")}</span>
+            <input
+              type="number"
+              min={1}
+              max={90}
+              value={analyticsDays}
+              onChange={(event) => setAnalyticsDays(Number(event.target.value) || 7)}
+            />
+          </label>
+          <input
+            type="search"
+            value={analyticsCampaign}
+            onChange={(event) => setAnalyticsCampaign(event.target.value)}
+            placeholder={t("admin.analyticsCampaign")}
+            aria-label={t("admin.analyticsCampaign")}
+          />
+          <button type="submit" className="button primary">{t("admin.analyticsRefresh")}</button>
+        </form>
+        {analytics ? (
+          <>
+            <div className="admin-grid admin-grid-4">
+              <article className="card admin-stat">
+                <strong>{analytics.landings}</strong>
+                <span className="muted">{t("admin.analyticsLandings")}</span>
+              </article>
+              <article className="card admin-stat">
+                <strong>{analytics.signups}</strong>
+                <span className="muted">{t("admin.analyticsSignups")}</span>
+              </article>
+              <article className="card admin-stat">
+                <strong>{analytics.activatedPractice}</strong>
+                <span className="muted">{t("admin.analyticsActivated")}</span>
+              </article>
+              <article className="card admin-stat">
+                <strong>{analytics.activationRate}%</strong>
+                <span className="muted">{t("admin.analyticsActivationRate")}</span>
+              </article>
+            </div>
+            {analytics.campaigns.length > 0 ? (
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>{t("admin.analyticsCampaignCol")}</th>
+                    <th>{t("admin.analyticsSignups")}</th>
+                    <th>{t("admin.analyticsActivated")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analytics.campaigns.map((row) => (
+                    <tr key={row.campaign}>
+                      <td>{row.campaign}</td>
+                      <td>{row.signups}</td>
+                      <td>{row.practiced}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+            {analytics.recentSignups.length > 0 ? (
+              <>
+                <h3 className="admin-subtitle">{t("admin.analyticsRecent")}</h3>
+                <ul className="admin-list">
+                  {analytics.recentSignups.map((row) => (
+                    <li key={row.email}>
+                      <div>
+                        <strong>{row.name}</strong>
+                        <span className="muted small">
+                          {row.email}
+                          {row.campaign ? ` · ${row.campaign}` : ""}
+                        </span>
+                      </div>
+                      <span className="muted small">
+                        {row.practiced ? t("admin.analyticsDidPractice") : t("admin.analyticsNoPractice")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <p className="muted small">{t("admin.analyticsEmpty")}</p>
+        )}
+      </div>
+      ) : (
+      <>
+      <div className="admin-grid admin-tab-panel">
+        <article className="card admin-stat">
+          <strong>{data.users}</strong>
+          <span className="muted">{t("admin.users")}</span>
+        </article>
+        <article className="card admin-stat">
+          <strong>{data.profiles}</strong>
+          <span className="muted">{t("admin.profiles")}</span>
+        </article>
+        <article className="card admin-stat">
+          <strong>{data.words}</strong>
+          <span className="muted">{t("admin.words")}</span>
+        </article>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <h2>{t("admin.addAdminTitle")}</h2>
+        <p className="muted small">{t("admin.addAdminHint")}</p>
+        <form className="admin-search" onSubmit={onAddAdmin}>
+          <input
+            type="email"
+            value={addEmail}
+            onChange={(event) => setAddEmail(event.target.value)}
+            placeholder={t("admin.addAdminEmail")}
+            aria-label={t("admin.addAdminEmail")}
+            required
+          />
+          <button type="submit" className="button primary" disabled={addBusy}>
+            {addBusy ? t("common.loading") : t("admin.addAdminBtn")}
+          </button>
+        </form>
+        {addOk ? <p className="muted small">{addOk}</p> : null}
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <h2>{t("admin.manageTitle")}</h2>
+        <p className="muted small">{t("admin.manageHint")}</p>
+        <form className="admin-search" onSubmit={onSearch}>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("admin.searchPlaceholder")}
+            aria-label={t("admin.searchPlaceholder")}
+          />
+          <button type="submit" className="button primary">
+            {t("admin.search")}
+          </button>
+        </form>
+        {roleError ? <p className="error">{roleError}</p> : null}
+        <ul className="admin-user-list">
+          {accounts.map((account) => (
+            <li key={account.id}>
+              <div className="admin-user-main">
+                <strong>{account.name}</strong>
+                <span className="muted small">{account.email}</span>
+              </div>
+              <div className="admin-user-actions">
+                <span
+                  className={`badge ${account.role === "admin" ? "admin-badge" : ""}`}
+                >
+                  {account.role === "admin" ? t("account.roleAdmin") : t("account.roleUser")}
+                </span>
+                {account.role === "admin" && account.email === data.you.email ? (
+                  <span className="muted small">{t("admin.youAreAdmin")}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busyId === account.id}
+                    onClick={() => toggleRole(account)}
+                  >
+                    {account.role === "admin" ? t("admin.removeAdmin") : t("admin.makeAdmin")}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {accounts.length === 0 ? <p className="muted small">{t("admin.noUsers")}</p> : null}
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <h2>{t("admin.adminsTitle")}</h2>
+        <ul className="admin-list">
+          {data.admins.map((admin) => (
+            <li key={admin.email}>
+              <strong>{admin.name}</strong>
+              <span className="muted small">{admin.email}</span>
+            </li>
+          ))}
+        </ul>
+        {data.pendingAdmins.length > 0 ? (
+          <>
+            <h3 className="admin-subtitle">{t("admin.pendingTitle")}</h3>
+            <p className="muted small">{t("admin.pendingHint")}</p>
+            <ul className="admin-list admin-pending-list">
+              {data.pendingAdmins.map((row) => (
+                <li key={row.email}>
+                  <div>
+                    <strong>{row.email}</strong>
+                    <span className="muted small">{t("admin.pendingBadge")}</span>
+                  </div>
+                  <button type="button" className="button" onClick={() => revokePending(row.email)}>
+                    {t("admin.revokePending")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
+      </>
+      )}
+
+      <p className="muted small" style={{ marginTop: 16 }}>
+        {t("admin.signedInAs", { email: data.you.email })}
+      </p>
+      <p className="muted small">
+        <Link to="/settings">{t("nav.settings")}</Link>
+      </p>
+    </>
+  );
+}

@@ -1,5 +1,4 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
-import { enrollProfileInCourse } from "./courses.js";
 import { query } from "./db.js";
 import {
   SESSION_COOKIE,
@@ -12,6 +11,10 @@ import {
   verifyPassword,
 } from "./guard.js";
 import { parseNativeLang } from "./languages.js";
+import { readAttributionFromRequest, trackProductEventSafe } from "./analytics.js";
+import { shouldBeAdmin, syncAdminRole } from "./adminGrants.js";
+import { ensureUserProfile } from "./ensureUserProfile.js";
+import { parseRole, roleForEmail } from "./roles.js";
 import { finishGoogle, googleEnabled, startGoogle } from "./google.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,6 +25,7 @@ type UserRow = {
   name: string;
   created_at: string | Date;
   password_hash?: string | null;
+  role?: string | null;
 };
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
@@ -45,32 +49,8 @@ function mapUser(row: UserRow) {
     name: row.name,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(row.created_at).toISOString(),
     hasPassword: Boolean(row.password_hash),
+    role: parseRole(row.role),
   };
-}
-
-async function createDefaultProfile(userId: number, name: string, nativeLang: string) {
-  const created = await query<{ id: number }>(
-    `INSERT INTO profiles (name, level, avatar, course_code, native_lang, user_id)
-     VALUES ($1, 'B2', '', 'en', $2, $3)
-     RETURNING id`,
-    [name, nativeLang, userId],
-  );
-  await enrollProfileInCourse(created.rows[0].id, "en", true);
-}
-
-async function ensureUserProfile(userId: number, name: string, nativeLang: string) {
-  const owned = await query<{ n: string | number }>("SELECT COUNT(*)::int AS n FROM users");
-  if (Number(owned.rows[0]?.n ?? 0) === 1) {
-    await query("UPDATE profiles SET user_id = $1 WHERE user_id IS NULL", [userId]);
-  }
-
-  const profiles = await query<{ id: number }>(
-    "SELECT id FROM profiles WHERE user_id = $1 LIMIT 1",
-    [userId],
-  );
-  if (!profiles.rows[0]) {
-    await createDefaultProfile(userId, name, nativeLang);
-  }
 }
 
 export const authRouter = Router();
@@ -97,7 +77,7 @@ authRouter.get(
     }
 
     const found = await query<UserRow>(
-      `SELECT u.id, u.email, u.name, u.created_at, u.password_hash
+      `SELECT u.id, u.email, u.name, u.created_at, u.password_hash, u.role
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -133,14 +113,35 @@ authRouter.post(
       return;
     }
 
+    const role = (await shouldBeAdmin(email)) ? "admin" : "user";
+    const attribution = readAttributionFromRequest(req);
     const created = await query<UserRow>(
-      `INSERT INTO users (email, password_hash, name)
-       VALUES ($1, $2, $3)
-       RETURNING id, email, name, created_at, password_hash`,
-      [email, await hashPassword(password), name],
+      `INSERT INTO users (email, password_hash, name, role, signup_source, signup_medium, signup_campaign)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, email, name, created_at, password_hash, role`,
+      [
+        email,
+        await hashPassword(password),
+        name,
+        role,
+        attribution?.source ?? "",
+        attribution?.medium ?? "",
+        attribution?.campaign ?? "",
+      ],
     );
     const user = created.rows[0];
     await ensureUserProfile(user.id, name, parseNativeLang(req.body?.nativeLang));
+    await trackProductEventSafe({
+      userId: user.id,
+      name: "signup_completed",
+      props: attribution
+        ? {
+            utm_source: attribution.source,
+            utm_medium: attribution.medium,
+            utm_campaign: attribution.campaign,
+          }
+        : {},
+    });
     setSessionCookie(res, await createSessionToken(user.id));
     res.status(201).json({ user: mapUser(user) });
   }),
@@ -152,7 +153,7 @@ authRouter.post(
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password ?? "");
     const found = await query<UserRow & { password_hash: string }>(
-      "SELECT id, email, name, password_hash, created_at FROM users WHERE email = $1",
+      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE email = $1",
       [email],
     );
     const user = found.rows[0];
@@ -169,8 +170,14 @@ authRouter.post(
       return;
     }
 
+    await ensureUserProfile(user.id, user.name || email.split("@")[0], parseNativeLang(req.body?.nativeLang));
+    await syncAdminRole(user.id, email);
+    const fresh = await query<UserRow>(
+      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
+      [user.id],
+    );
     setSessionCookie(res, await createSessionToken(user.id));
-    res.json({ user: mapUser(user) });
+    res.json({ user: mapUser(fresh.rows[0]!) });
   }),
 );
 
@@ -191,7 +198,7 @@ authRouter.patch(
   requireAuth,
   wrap(async (req, res) => {
     const found = await query<UserRow>(
-      "SELECT id, email, name, password_hash, created_at FROM users WHERE id = $1",
+      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
       [req.userId],
     );
     const user = found.rows[0];
@@ -243,10 +250,10 @@ authRouter.patch(
     const passwordHash = passwordChanged ? await hashPassword(newPassword) : user.password_hash;
     const updated = await query<UserRow>(
       `UPDATE users
-       SET name = $1, email = $2, password_hash = $3
-       WHERE id = $4
-       RETURNING id, email, name, created_at, password_hash`,
-      [name, email, passwordHash, user.id],
+       SET name = $1, email = $2, password_hash = $3, role = $4
+       WHERE id = $5
+       RETURNING id, email, name, created_at, password_hash, role`,
+      [name, email, passwordHash, roleForEmail(email), user.id],
     );
     res.json({ user: mapUser(updated.rows[0]) });
   }),
@@ -257,7 +264,7 @@ authRouter.delete(
   requireAuth,
   wrap(async (req, res) => {
     const found = await query<UserRow>(
-      "SELECT id, email, name, password_hash, created_at FROM users WHERE id = $1",
+      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
       [req.userId],
     );
     const user = found.rows[0];

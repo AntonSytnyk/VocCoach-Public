@@ -1,3 +1,4 @@
+import { trackProductEventSafe } from "./analytics.js";
 import { query } from "./db.js";
 
 export function utcToday() {
@@ -51,4 +52,13 @@ export async function recordPractice(profileId: number) {
      WHERE id = $4`,
     [streak, today, count, profileId],
   );
+
+  const owner = await query<{ user_id: number | null }>("SELECT user_id FROM profiles WHERE id = $1", [
+    profileId,
+  ]);
+  void trackProductEventSafe({
+    userId: owner.rows[0]?.user_id ?? null,
+    profileId,
+    name: "practice_review",
+  });
 }

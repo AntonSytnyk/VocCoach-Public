@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setProfileId } from "./api";
+import { getStoredAttribution } from "./attribution";
 import type { AuthUser } from "./types";
 
 type AuthContextValue = {
@@ -40,7 +41,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
       },
       async register(name: string, email: string, password: string, nativeLang?: string) {
-        const data = await api.register({ name, email, password, nativeLang });
+        const data = await api.register({
+          name,
+          email,
+          password,
+          nativeLang,
+          attribution: getStoredAttribution(),
+        });
         setUser(data.user);
       },
       async logout() {

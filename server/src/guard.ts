@@ -2,6 +2,7 @@ import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { NextFunction, Request, Response } from "express";
 import { query } from "./db.js";
+import { parseRole, type UserRole } from "./roles.js";
 
 const scrypt = promisify(scryptCb);
 export const SESSION_COOKIE = "vc_session";
@@ -12,6 +13,7 @@ declare module "express-serve-static-core" {
     userId?: number;
     userName?: string;
     userEmail?: string;
+    userRole?: UserRole;
   }
 }
 
@@ -85,8 +87,8 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
     return;
   }
 
-  const found = await query<{ user_id: number; name: string; email: string }>(
-    `SELECT s.user_id, u.name, u.email
+  const found = await query<{ user_id: number; name: string; email: string; role: string }>(
+    `SELECT s.user_id, u.name, u.email, u.role
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -97,6 +99,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
     req.userId = row.user_id;
     req.userName = row.name;
     req.userEmail = row.email;
+    req.userRole = parseRole(row.role);
   }
   next();
 }
@@ -108,8 +111,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  const found = await query<{ user_id: number; name: string; email: string }>(
-    `SELECT s.user_id, u.name, u.email
+  const found = await query<{ user_id: number; name: string; email: string; role: string }>(
+    `SELECT s.user_id, u.name, u.email, u.role
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -125,5 +128,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   req.userId = row.user_id;
   req.userName = row.name;
   req.userEmail = row.email;
+  req.userRole = parseRole(row.role);
+  next();
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
   next();
 }

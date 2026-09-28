@@ -1,4 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
+import { trackProductEventSafe } from "./analytics.js";
 import { requireAuth } from "./guard.js";
 import { enrollProfileInCourse } from "./courses.js";
 import { query } from "./db.js";
@@ -169,6 +170,11 @@ profilesRouter.post(
       `${PROFILE_SELECT} WHERE p.id = $1 ${PROFILE_GROUP}`,
       [profile.id],
     );
+    void trackProductEventSafe({
+      userId: req.userId,
+      profileId: profile.id,
+      name: "profile_created",
+    });
     res.status(201).json(mapProfile(result.rows[0]));
   }),
 );

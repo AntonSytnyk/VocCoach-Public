@@ -5,6 +5,8 @@ import express from "express";
 import cors from "cors";
 import { initDb } from "./db.js";
 import { loadEnv } from "./env.js";
+import { adminRouter } from "./admin.js";
+import { analyticsRouter } from "./analyticsRouter.js";
 import { authRouter } from "./auth.js";
 import { coursesRouter } from "./courses.js";
 import { profilesRouter } from "./profiles.js";
@@ -32,7 +34,9 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
+app.use("/api/analytics", analyticsRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/admin", adminRouter);
 app.use("/api/profiles", profilesRouter);
 app.use("/api/courses", coursesRouter);
 app.use("/api/words", wordsRouter);
@@ -54,14 +58,14 @@ app.use((error: Error, _req: express.Request, res: express.Response, _next: expr
   res.status(500).json({ error: "Internal server error" });
 });
 
-async function initDbWithRetry(attempts = 10) {
+async function initDbWithRetry(attempts = 3) {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       return await initDb();
     } catch (error) {
       console.error(`Database init failed (${attempt}/${attempts})`, error);
       if (attempt === attempts) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     }
   }
   throw new Error("Database is not initialised");

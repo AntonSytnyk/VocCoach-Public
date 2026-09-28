@@ -70,6 +70,12 @@ export default function Account() {
     <>
       <div className="eyebrow">{t("account.eyebrow")}</div>
       <h1>{t("account.title")}</h1>
+      <p className="muted">
+        {t("account.role")}:{" "}
+        <span className={user.role === "admin" ? "badge admin-badge" : "badge"}>
+          {user.role === "admin" ? t("account.roleAdmin") : t("account.roleUser")}
+        </span>
+      </p>
       <p className="muted">{t("account.hint")}</p>
       <p className="muted small">
         {t("account.profilesLink")} <Link to="/profiles">{t("nav.profiles")}</Link>
