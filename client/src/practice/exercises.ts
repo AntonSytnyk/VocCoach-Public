@@ -90,7 +90,7 @@ export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): 
       if (mode === "mixed" || mode === "weak") {
         return firstAvailable(word, library, rotate(MIX_ORDER, index));
       }
-      if (mode === "gap" || mode === "translation" || mode === "listen") {
+      if (mode === "gap" || mode === "translation" || mode === "listen" || mode === "choice") {
         return buildExercise(mode, word, library);
       }
       return buildExercise(mode, word, library) ?? buildExercise("flashcard", word, library);
@@ -121,13 +121,13 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
   }
 
   if (type === "choice") {
-    const prompt = word.definition || word.translation;
+    const prompt = choicePrompt(word);
     if (!prompt) return null;
     return {
       word,
       type,
       prompt,
-      promptLabel: word.definition ? "practice.choiceFromDef" : "practice.choiceCourseWord",
+      promptLabel: choicePromptLabel(word),
       choices: shuffle([word.word, ...distractors(word, library)]),
     };
   }
@@ -174,6 +174,19 @@ export function blankExample(example: string, word: string) {
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   if (!pattern.test(source)) return null;
   return source.replace(pattern, "_____");
+}
+
+function choicePrompt(word: Word) {
+  const definition = word.definition.trim();
+  const translation = word.translation.trim();
+  const example = word.example.trim();
+  return definition || translation || example || "";
+}
+
+function choicePromptLabel(word: Word) {
+  if (word.definition.trim()) return "practice.choiceFromDef";
+  if (word.translation.trim()) return "practice.choiceCourseWord";
+  return "practice.choiceFromExample";
 }
 
 function distractors(word: Word, library: Word[], count = 3) {

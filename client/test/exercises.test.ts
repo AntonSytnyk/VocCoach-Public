@@ -126,10 +126,21 @@ describe("buildSession", () => {
     expect(new Set(exercise?.choices).size).toBe(4);
   });
 
-  it("falls back to a flashcard when a choice has no prompt", () => {
+  it("skips choice when there is no prompt text", () => {
     const bare = word({ word: "bare", translation: "", definition: "", example: "" });
+    expect(buildSession("choice", [bare], [bare])).toEqual([]);
+  });
+
+  it("uses the example sentence as a choice prompt when gloss is missing", () => {
+    const bare = word({
+      word: "feasible",
+      translation: "",
+      definition: "",
+      example: "The plan looks feasible on paper.",
+    });
     const [exercise] = buildSession("choice", [bare], [bare]);
-    expect(exercise?.type).toBe("flashcard");
-    expect(exercise?.prompt).toBe("bare");
+    expect(exercise?.type).toBe("choice");
+    expect(exercise?.prompt).toBe("The plan looks feasible on paper.");
+    expect(exercise?.promptLabel).toBe("practice.choiceFromExample");
   });
 });
