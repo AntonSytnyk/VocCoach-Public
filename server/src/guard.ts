@@ -139,3 +139,12 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+export function requireTeacher(req: Request, res: Response, next: NextFunction) {
+  if (req.userRole !== "teacher") {
+    res.status(403).json({ error: "Teacher access required" });
+    return;
+  }
+  next();
+}
+

@@ -2,7 +2,14 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { query } from "./db.js";
 import { requireAdmin, requireAuth } from "./guard.js";
 import { grantAdminByEmail, parseAdminEmail, revokeAdminGrant } from "./adminGrants.js";
-import { normalizeRoleEmail, parseRole, roleChangeError, roleForEmail, type UserRole } from "./roles.js";
+import {
+  normalizeRoleEmail,
+  parseRole,
+  parseRoleAssignment,
+  roleChangeError,
+  roleForEmail,
+  type UserRole,
+} from "./roles.js";
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -118,7 +125,7 @@ adminRouter.patch(
       return;
     }
 
-    const nextRole: UserRole = req.body?.role === "admin" ? "admin" : "user";
+    const nextRole: UserRole = parseRoleAssignment(req.body?.role);
     const actingUserId = req.userId;
     if (!actingUserId) {
       res.status(401).json({ error: "Not signed in" });

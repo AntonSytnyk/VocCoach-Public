@@ -92,6 +92,14 @@ export default function Layout() {
               {t("nav.admin")}
             </NavLink>
           ) : null}
+          {user?.role === "teacher" ? (
+            <NavLink
+              to="/teacher"
+              className={({ isActive }) => (isActive ? "button primary" : "button")}
+            >
+              {t("nav.teacher")}
+            </NavLink>
+          ) : null}
           {user ? (
             <button type="button" onClick={() => void logout()}>
               {t("nav.logout")}

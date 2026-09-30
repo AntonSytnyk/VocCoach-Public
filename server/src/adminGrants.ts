@@ -1,5 +1,5 @@
 import { query } from "./db.js";
-import { normalizeRoleEmail, roleForEmail } from "./roles.js";
+import { isBootstrapTeacher, normalizeRoleEmail, roleForEmail } from "./roles.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,6 +20,7 @@ export async function hasAdminGrant(email: string) {
 
 export async function shouldBeAdmin(email: string) {
   const normalized = normalizeRoleEmail(email);
+  if (isBootstrapTeacher(normalized)) return false;
   if (roleForEmail(normalized) === "admin") return true;
   return hasAdminGrant(normalized);
 }
@@ -28,6 +29,13 @@ export async function shouldBeAdmin(email: string) {
 export async function syncAdminRole(userId: number, email: string) {
   if (!(await shouldBeAdmin(email))) return;
   await query("UPDATE users SET role = 'admin' WHERE id = $1", [userId]);
+}
+
+export async function syncBootstrapTeacherRole(userId: number, email: string) {
+  if (!isBootstrapTeacher(email)) return;
+  const normalized = normalizeRoleEmail(email);
+  await query("DELETE FROM admin_grants WHERE email = $1", [normalized]);
+  await query("UPDATE users SET role = 'teacher' WHERE id = $1", [userId]);
 }
 
 export async function grantAdminByEmail(email: string, grantedBy?: number) {

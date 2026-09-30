@@ -185,7 +185,7 @@ export type SuggestResult = {
   source: "ai" | "bank";
 };
 
-export type UserRole = "user" | "admin";
+export type UserRole = "user" | "teacher" | "admin";
 
 export type AuthUser = {
   id: number;
@@ -211,6 +211,61 @@ export type AdminUser = {
   name: string;
   role: UserRole;
   createdAt: string;
+};
+
+export type TeacherStudentProfile = {
+  id: number;
+  name: string;
+  level: CefrLevel;
+  courseCode: string;
+  courseName: string;
+  courseFlag: string;
+  streak: number;
+  practiceToday: number;
+  dailyGoal: number;
+  wordCount: number;
+  lastPracticeOn: string | null;
+};
+
+export type TeacherOverview = {
+  students: {
+    id: number;
+    email: string;
+    name: string;
+    reviewsLast7Days: number;
+    mistakesThisWeek: number;
+    profiles: TeacherStudentProfile[];
+  }[];
+  pendingStudents: { email: string; invitedAt: string }[];
+};
+
+export type TeacherStudentVocabulary = {
+  profile: { id: number; name: string; courseCode: string; courseName: string };
+  words: Word[];
+};
+
+export type TeacherTopicPick = {
+  topic: string;
+  source: "ai" | "heuristic";
+  reasons: Record<number, string>;
+  aiConfigured: boolean;
+  usedAi: boolean;
+  provider: "groq" | "gemini" | "pollinations" | "none";
+  words: Word[];
+};
+
+export type TeacherStudentActivity = {
+  days: number;
+  student: { id: number; email: string; name: string };
+  profiles: TeacherStudentProfile[];
+  recentReviews: { at: string; profileId: number | null; profileName: string }[];
+  recentMistakes: {
+    at: string;
+    profileName: string;
+    expected: string;
+    givenAnswer: string;
+    exerciseType: string;
+  }[];
 };
 
 export type AdminAnalytics = {

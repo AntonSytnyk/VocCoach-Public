@@ -826,6 +826,59 @@ label {
   color: #fff;
 }
 
+.teacher-badge {
+  background: #1d4e89;
+  color: #fff;
+}
+
+.admin-role-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.teacher-profile-chips {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.teacher-profile-chips li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-vocab-toolbar {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(180px, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin: 14px 0 8px;
+}
+
+.admin-vocab-toolbar select,
+.admin-vocab-toolbar input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+}
+
+.admin-vocab-table {
+  margin-top: 10px;
+  padding: 0;
+  overflow: auto;
+}
+
+.teacher-student-stats {
+  margin-top: 4px;
+}
+
 .admin-tabs {
   margin-top: 16px;
   margin-bottom: 4px;
@@ -942,7 +995,8 @@ label {
   letter-spacing: 0.02em;
 }
 
-.admin-field input {
+.admin-field input,
+.admin-field select {
   width: 100%;
   min-height: 42px;
   box-sizing: border-box;

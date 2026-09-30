@@ -4,6 +4,7 @@ import { useT } from "./i18n";
 import Layout from "./components/Layout";
 import Account from "./views/Account";
 import Admin from "./views/Admin";
+import Teacher from "./views/Teacher";
 import Courses from "./views/Courses";
 import Dashboard from "./views/Dashboard";
 import FromText from "./views/FromText";
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/profiles" element={<Profiles />} />
           <Route path="/settings" element={<Account />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/teacher" element={<Teacher />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

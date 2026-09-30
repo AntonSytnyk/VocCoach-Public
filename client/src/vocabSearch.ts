@@ -1,4 +1,144 @@
 import type { Word } from "./types";
+import type { VocabTopic } from "./topics";
+import { VOCAB_TOPICS } from "./topics";
+
+/** Extra tokens to match deck words when `topic` on the card is empty or loose. */
+export const TOPIC_HINTS: Record<VocabTopic, string[]> = {
+  work: [
+    "work",
+    "job",
+    "office",
+    "meeting",
+    "deadline",
+    "career",
+    "business",
+    "colleague",
+    "manager",
+    "delegat",
+    "workload",
+    "interview",
+    "project",
+    "task",
+    "employ",
+    "salary",
+    "promot",
+    "работ",
+    "офис",
+    "коллег",
+    "дедлайн",
+    "карьер",
+    "делов",
+    "совещ",
+    "нагрузк",
+    "praca",
+    "biuro",
+    "spotkan",
+  ],
+  travel: [
+    "travel",
+    "trip",
+    "journey",
+    "hotel",
+    "flight",
+    "airport",
+    "ticket",
+    "luggage",
+    "train",
+    "bus",
+    "taxi",
+    "tourist",
+    "destination",
+    "путеш",
+    "отель",
+    "аэропорт",
+    "билет",
+    "поезд",
+    "podró",
+    "lotnisk",
+    "hotel",
+  ],
+  feelings: [
+    "feel",
+    "emotion",
+    "mood",
+    "happy",
+    "sad",
+    "angry",
+    "stress",
+    "anxious",
+    "overwhelm",
+    "reluct",
+    "tired",
+    "excited",
+    "worried",
+    "confident",
+    "чувств",
+    "настроен",
+    "перегруж",
+    "неохот",
+    "устал",
+    "стресс",
+    "uczuc",
+    "przytłocz",
+  ],
+  everyday: [
+    "home",
+    "house",
+    "family",
+    "food",
+    "cook",
+    "shop",
+    "store",
+    "daily",
+    "routine",
+    "neighbor",
+    "weather",
+    "быт",
+    "дом",
+    "семь",
+    "еда",
+    "магазин",
+    "codzien",
+    "dom",
+    "zakup",
+  ],
+  study: [
+    "study",
+    "school",
+    "learn",
+    "exam",
+    "test",
+    "homework",
+    "university",
+    "course",
+    "lecture",
+    "student",
+    "учёб",
+    "учеб",
+    "школ",
+    "экзамен",
+    "универ",
+    "nauka",
+    "szkoł",
+    "egzamin",
+  ],
+  news: [
+    "news",
+    "media",
+    "report",
+    "press",
+    "journal",
+    "politic",
+    "election",
+    "headline",
+    "новост",
+    "медиа",
+    "репортаж",
+    "политик",
+    "wiadomo",
+    "prasa",
+  ],
+};
 
 const FOLD: Record<string, string> = {
   ą: "a",
@@ -32,6 +172,47 @@ export function vocabMatches(word: Word, query: string, level = "") {
 
 export function filterVocab(words: Word[], query: string, level = "") {
   return words.filter((word) => vocabMatches(word, query, level));
+}
+
+function topicHaystack(word: Word) {
+  return [word.word, word.translation, word.definition, word.example, word.notes, word.topic].join(" ");
+}
+
+/** Higher = stronger match for the selected suggest topic. */
+export function wordTopicScore(word: Word, topic: string) {
+  const key = normalizeSearch(topic);
+  if (!key) return 1;
+
+  const tagged = normalizeSearch(word.topic);
+  if (tagged === key) return 100;
+  if (tagged && (tagged.includes(key) || key.includes(tagged))) return 85;
+
+  const hints = TOPIC_HINTS[key as VocabTopic] ?? [];
+  const hay = normalizeSearch(topicHaystack(word));
+  let score = 0;
+  for (const hint of hints) {
+    const token = normalizeSearch(hint);
+    if (token.length >= 3 && hay.includes(token)) {
+      score += token.length >= 6 ? 40 : 28;
+    }
+  }
+
+  if (score === 0 && VOCAB_TOPICS.includes(key as VocabTopic)) {
+    const loose = normalizeSearch(word.topic);
+    if (loose && loose !== key) score = 0;
+  }
+
+  return score;
+}
+
+export function filterVocabByTopic(words: Word[], topic: string, minScore = 25) {
+  const key = topic.trim();
+  if (!key) return words;
+  return words
+    .map((word) => ({ word, score: wordTopicScore(word, key) }))
+    .filter((row) => row.score >= minScore)
+    .sort((a, b) => b.score - a.score || a.word.word.localeCompare(b.word.word))
+    .map((row) => row.word);
 }
 
 export function vocabHasLemma(library: Word[], lemma: string) {

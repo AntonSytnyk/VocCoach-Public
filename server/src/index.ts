@@ -12,6 +12,7 @@ import { coursesRouter } from "./courses.js";
 import { profilesRouter } from "./profiles.js";
 import { wordsRouter } from "./routes.js";
 import { sharesRouter } from "./shares.js";
+import { teacherRouter } from "./teacher.js";
 
 loadEnv();
 
@@ -37,6 +38,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/analytics", analyticsRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/teacher", teacherRouter);
 app.use("/api/profiles", profilesRouter);
 app.use("/api/courses", coursesRouter);
 app.use("/api/words", wordsRouter);

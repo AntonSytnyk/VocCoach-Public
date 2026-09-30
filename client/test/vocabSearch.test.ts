@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterVocab, highlightParts, normalizeSearch, unknownLemmas } from "../src/vocabSearch";
+import {
+  filterVocab,
+  filterVocabByTopic,
+  highlightParts,
+  normalizeSearch,
+  unknownLemmas,
+} from "../src/vocabSearch";
 import type { Word } from "../src/types";
 
 function word(partial: Partial<Word> & Pick<Word, "word">): Word {
@@ -51,6 +57,19 @@ describe("unknownLemmas", () => {
 
   it("keeps only lemmas missing from the deck", () => {
     expect(unknownLemmas(["przytłoczony", "aparat", "DEADLINE", "aparat"], library)).toEqual(["aparat"]);
+  });
+});
+
+describe("filterVocabByTopic", () => {
+  const library = [
+    word({ id: 1, word: "delegation", translation: "делегирование", topic: "work" }),
+    word({ id: 2, word: "overwhelmed", translation: "перегруженный", topic: "feelings" }),
+    word({ id: 3, word: "apple", translation: "яблоко", topic: "everyday" }),
+  ];
+
+  it("matches tagged words and loose hints", () => {
+    expect(filterVocabByTopic(library, "work").map((item) => item.word)).toEqual(["delegation"]);
+    expect(filterVocabByTopic(library, "feelings").map((item) => item.word)).toEqual(["overwhelmed"]);
   });
 });
 

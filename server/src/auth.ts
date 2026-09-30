@@ -12,8 +12,10 @@ import {
 } from "./guard.js";
 import { parseNativeLang } from "./languages.js";
 import { readAttributionFromRequest, trackProductEventSafe } from "./analytics.js";
-import { shouldBeAdmin, syncAdminRole } from "./adminGrants.js";
+import { shouldBeAdmin, syncAdminRole, syncBootstrapTeacherRole } from "./adminGrants.js";
+import { isBootstrapTeacher } from "./roles.js";
 import { ensureUserProfile } from "./ensureUserProfile.js";
+import { syncTeacherLinksForStudent } from "./teacherLinks.js";
 import { parseRole, roleForEmail } from "./roles.js";
 import { finishGoogle, googleEnabled, startGoogle } from "./google.js";
 
@@ -113,7 +115,11 @@ authRouter.post(
       return;
     }
 
-    const role = (await shouldBeAdmin(email)) ? "admin" : "user";
+    const role = (await shouldBeAdmin(email))
+      ? "admin"
+      : isBootstrapTeacher(email)
+        ? "teacher"
+        : "user";
     const attribution = readAttributionFromRequest(req);
     const created = await query<UserRow>(
       `INSERT INTO users (email, password_hash, name, role, signup_source, signup_medium, signup_campaign)
@@ -131,6 +137,7 @@ authRouter.post(
     );
     const user = created.rows[0];
     await ensureUserProfile(user.id, name, parseNativeLang(req.body?.nativeLang));
+    await syncTeacherLinksForStudent(user.id, email);
     await trackProductEventSafe({
       userId: user.id,
       name: "signup_completed",
@@ -172,6 +179,8 @@ authRouter.post(
 
     await ensureUserProfile(user.id, user.name || email.split("@")[0], parseNativeLang(req.body?.nativeLang));
     await syncAdminRole(user.id, email);
+    await syncBootstrapTeacherRole(user.id, email);
+    await syncTeacherLinksForStudent(user.id, email);
     const fresh = await query<UserRow>(
       "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
       [user.id],

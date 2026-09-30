@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
-import { BOOTSTRAP_ADMIN_EMAILS, normalizeRoleEmail } from "./roles.js";
+import { BOOTSTRAP_ADMIN_EMAILS, BOOTSTRAP_TEACHER_EMAILS, normalizeRoleEmail } from "./roles.js";
 import { COURSES, insertStarterVocab, parseCourseCode, repairPolishDefinitions } from "./vocab.js";
 
 type QueryResult<T> = { rows: T[] };
@@ -145,6 +145,30 @@ async function migrate(query: QueryFn) {
       email TEXT PRIMARY KEY,
       granted_by INTEGER,
       granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  for (const email of BOOTSTRAP_TEACHER_EMAILS) {
+    const normalized = normalizeRoleEmail(email);
+    await query("DELETE FROM admin_grants WHERE email = $1", [normalized]);
+    await query("UPDATE users SET role = 'teacher' WHERE lower(trim(email)) = $1", [normalized]);
+  }
+  await query(`
+    CREATE TABLE IF NOT EXISTS teacher_student_links (
+      teacher_user_id INTEGER NOT NULL,
+      student_user_id INTEGER NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (teacher_user_id, student_user_id)
+    )
+  `);
+  await query(
+    "CREATE INDEX IF NOT EXISTS teacher_student_links_student_idx ON teacher_student_links (student_user_id)",
+  );
+  await query(`
+    CREATE TABLE IF NOT EXISTS teacher_student_invites (
+      teacher_user_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (teacher_user_id, email)
     )
   `);
   await query(`

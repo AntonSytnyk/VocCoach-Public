@@ -5,7 +5,9 @@ import { query } from "./db.js";
 import { readAttributionFromRequest, trackProductEventSafe } from "./analytics.js";
 import { createSessionToken, setSessionCookie } from "./guard.js";
 import { parseNativeLang } from "./languages.js";
-import { shouldBeAdmin, syncAdminRole } from "./adminGrants.js";
+import { shouldBeAdmin, syncAdminRole, syncBootstrapTeacherRole } from "./adminGrants.js";
+import { isBootstrapTeacher } from "./roles.js";
+import { syncTeacherLinksForStudent } from "./teacherLinks.js";
 
 const OAUTH_COOKIE = "vc_oauth";
 const SCOPES = "openid email profile";
@@ -141,7 +143,11 @@ export async function finishGoogle(req: Request, res: Response) {
           [info.sub, name, userId],
         );
       } else {
-        const role = (await shouldBeAdmin(email)) ? "admin" : "user";
+        const role = (await shouldBeAdmin(email))
+          ? "admin"
+          : isBootstrapTeacher(email)
+            ? "teacher"
+            : "user";
         const attribution = readAttributionFromRequest(req);
         const created = await query<{ id: number }>(
           `INSERT INTO users (email, password_hash, name, google_id, role, signup_source, signup_medium, signup_campaign)
@@ -177,6 +183,8 @@ export async function finishGoogle(req: Request, res: Response) {
     if (!userId) throw new Error("user");
     await ensureUserProfile(userId, name, localeLang);
     await syncAdminRole(userId, email);
+    await syncBootstrapTeacherRole(userId, email);
+    await syncTeacherLinksForStudent(userId, email);
     setSessionCookie(res, await createSessionToken(userId));
     res.redirect(`${origin}/`);
   } catch (error) {

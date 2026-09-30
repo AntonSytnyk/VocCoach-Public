@@ -4,6 +4,10 @@ import type {
   AdminOverview,
   AdminUser,
   AuthUser,
+  TeacherOverview,
+  TeacherStudentVocabulary,
+  TeacherStudentActivity,
+  TeacherTopicPick,
   CefrLevel,
   Course,
   ExtractResult,
@@ -149,7 +153,7 @@ export const api = {
   getAdminOverview: () => request<AdminOverview>("/admin/overview"),
   searchAdminUsers: (q: string) =>
     request<{ users: AdminUser[] }>(`/admin/users${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
-  setAdminUserRole: (id: number, role: "admin" | "user") =>
+  setAdminUserRole: (id: number, role: "admin" | "teacher" | "user") =>
     request<{ user: AdminUser }>(`/admin/users/${id}/role`, {
       method: "PATCH",
       body: JSON.stringify({ role }),
@@ -164,6 +168,32 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ email }),
     }),
+  getTeacherOverview: () => request<TeacherOverview>("/teacher/overview"),
+  addTeacherStudent: (email: string) =>
+    request<{ email: string; linked: boolean }>("/teacher/students", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  removeTeacherStudent: (studentId: number) =>
+    request<void>(`/teacher/students/${studentId}`, { method: "DELETE" }),
+  revokeTeacherInvite: (email: string) =>
+    request<void>("/teacher/invites", {
+      method: "DELETE",
+      body: JSON.stringify({ email }),
+    }),
+  getTeacherStudentVocabulary: (studentId: number, profileId: number) =>
+    request<TeacherStudentVocabulary>(
+      `/teacher/students/${studentId}/vocabulary?profileId=${encodeURIComponent(String(profileId))}`,
+    ),
+  pickTeacherTopicWords: (studentId: number, profileId: number, topic: string) =>
+    request<TeacherTopicPick>(`/teacher/students/${studentId}/vocabulary/pick-topic`, {
+      method: "POST",
+      body: JSON.stringify({ profileId, topic }),
+    }),
+  getTeacherStudentActivity: (studentId: number, days = 14) =>
+    request<TeacherStudentActivity>(
+      `/teacher/students/${studentId}/activity?days=${encodeURIComponent(String(days))}`,
+    ),
   getAdminAnalytics: (days = 7, campaign = "") => {
     const params = new URLSearchParams({ days: String(days) });
     if (campaign.trim()) params.set("campaign", campaign.trim());
