@@ -34,6 +34,29 @@ export async function syncTeacherLinksForStudent(userId: number, email: string) 
   }
 }
 
+export async function linkStudentByUserId(teacherUserId: number, studentUserId: number) {
+  if (!Number.isFinite(studentUserId) || studentUserId < 1) {
+    throw Object.assign(new Error("Invalid student"), { status: 400 });
+  }
+  if (studentUserId === teacherUserId) {
+    throw Object.assign(new Error("You cannot add yourself as a student"), { status: 400 });
+  }
+  const student = await query<{ id: number; email: string }>(
+    "SELECT id, email FROM users WHERE id = $1",
+    [studentUserId],
+  );
+  const row = student.rows[0];
+  if (!row) {
+    throw Object.assign(new Error("User not found"), { status: 404 });
+  }
+  await linkTeacherToStudent(teacherUserId, row.id);
+  await query("DELETE FROM teacher_student_invites WHERE teacher_user_id = $1 AND email = $2", [
+    teacherUserId,
+    normalizeRoleEmail(row.email),
+  ]);
+  return { email: normalizeRoleEmail(row.email), linked: true as const };
+}
+
 export async function addStudentByEmail(teacherUserId: number, rawEmail: unknown) {
   const email = parseStudentEmail(rawEmail);
   if (!email) {

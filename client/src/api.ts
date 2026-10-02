@@ -163,10 +163,14 @@ export const api = {
   getAdminTeachers: () => request<{ teachers: AdminTeacher[] }>("/admin/teachers"),
   getAdminTeacherStudents: (teacherId: number) =>
     request<AdminTeacherRoster>(`/admin/teachers/${teacherId}/students`),
-  addAdminTeacherStudent: (teacherId: number, email: string) =>
+  getAdminTeacherLinkableStudents: (teacherId: number, q = "") =>
+    request<{ students: { id: number; email: string; name: string }[] }>(
+      `/admin/teachers/${teacherId}/linkable-students${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`,
+    ),
+  addAdminTeacherStudent: (teacherId: number, payload: { studentId: number } | { email: string }) =>
     request<{ email: string; linked: boolean }>(`/admin/teachers/${teacherId}/students`, {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify(payload),
     }),
   removeAdminTeacherStudent: (teacherId: number, studentId: number) =>
     request<void>(`/admin/teachers/${teacherId}/students/${studentId}`, { method: "DELETE" }),

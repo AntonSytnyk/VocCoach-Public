@@ -2,7 +2,12 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { query } from "./db.js";
 import { requireAdmin, requireAuth } from "./guard.js";
 import { grantAdminByEmail, parseAdminEmail, revokeAdminGrant } from "./adminGrants.js";
-import { addStudentByEmail, removeStudentLink, revokeStudentInvite } from "./teacherLinks.js";
+import {
+  addStudentByEmail,
+  linkStudentByUserId,
+  removeStudentLink,
+  revokeStudentInvite,
+} from "./teacherLinks.js";
 import { normalizeRoleEmail, roleForEmail } from "./roles.js";
 import { adminRoleChangeError, legacyRoleColumn, userRoleFlags } from "./userRoles.js";
 
@@ -254,6 +259,41 @@ adminRouter.get(
   }),
 );
 
+adminRouter.get(
+  "/teachers/:teacherId/linkable-students",
+  wrap(async (req, res) => {
+    const teacherId = Number(req.params.teacherId);
+    if (!Number.isFinite(teacherId) || teacherId < 1) {
+      res.status(400).json({ error: "Invalid teacher" });
+      return;
+    }
+    const teacher = await query<{ id: number }>(
+      "SELECT id FROM users WHERE id = $1 AND is_teacher = true",
+      [teacherId],
+    );
+    if (!teacher.rows[0]) {
+      res.status(404).json({ error: "Teacher not found" });
+      return;
+    }
+    const q = String(req.query.q ?? "").trim();
+    const pattern = q ? `%${q}%` : "%";
+    const rows = await query<{ id: number; email: string; name: string }>(
+      `SELECT u.id, u.email, u.name
+       FROM users u
+       WHERE u.id <> $1
+         AND NOT EXISTS (
+           SELECT 1 FROM teacher_student_links l
+           WHERE l.teacher_user_id = $1 AND l.student_user_id = u.id
+         )
+         AND ($2 = '' OR u.email ILIKE $3 OR u.name ILIKE $3)
+       ORDER BY u.name ASC, u.email ASC
+       LIMIT 120`,
+      [teacherId, q, pattern],
+    );
+    res.json({ students: rows.rows });
+  }),
+);
+
 adminRouter.post(
   "/teachers/:teacherId/students",
   wrap(async (req, res) => {
@@ -271,7 +311,11 @@ adminRouter.post(
       return;
     }
     try {
-      const result = await addStudentByEmail(teacherId, req.body?.email);
+      const studentId = Number(req.body?.studentId);
+      const result =
+        Number.isFinite(studentId) && studentId > 0
+          ? await linkStudentByUserId(teacherId, studentId)
+          : await addStudentByEmail(teacherId, req.body?.email);
       res.status(result.linked ? 201 : 202).json(result);
     } catch (error) {
       const status = (error as { status?: number }).status ?? 500;
