@@ -838,6 +838,22 @@ label {
   justify-content: flex-end;
 }
 
+.teacher-profiles-heading {
+  margin: 12px 0 6px;
+  font-size: 0.85rem;
+}
+
+.teacher-profile-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #6b7280);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.05);
+}
+
 .teacher-profile-chips {
   list-style: none;
   padding: 0;
@@ -1094,6 +1110,61 @@ label {
 
 .admin-search select {
   flex: 2 1 320px;
+}
+
+.learner-combobox {
+  position: relative;
+  flex: 2 1 320px;
+  min-width: 0;
+}
+
+.learner-combobox input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+}
+
+.learner-combobox-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--card, #fff);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.learner-combobox-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.learner-combobox-list li.selected,
+.learner-combobox-list li:hover {
+  background: rgba(0, 80, 60, 0.08);
+}
+
+.learner-combobox-empty {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--card, #fff);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
 }
 
 .admin-user-list {

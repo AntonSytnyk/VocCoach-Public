@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import LearnerCombobox from "../components/LearnerCombobox";
 import { useT } from "../i18n";
 import type { AdminTeacher, AdminTeacherRoster } from "../types";
 
@@ -11,7 +12,6 @@ export default function AdminTeachers() {
   const [teacherId, setTeacherId] = useState<number | null>(null);
   const [roster, setRoster] = useState<AdminTeacherRoster | null>(null);
   const [allCandidates, setAllCandidates] = useState<LinkableStudent[]>([]);
-  const [pickSearch, setPickSearch] = useState("");
   const [studentId, setStudentId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [addOk, setAddOk] = useState("");
@@ -30,15 +30,6 @@ export default function AdminTeachers() {
       .finally(() => setCandidatesBusy(false));
   }, []);
 
-  const candidates = useMemo(() => {
-    const q = pickSearch.trim().toLowerCase();
-    if (!q) return allCandidates;
-    return allCandidates.filter(
-      (student) =>
-        student.name.toLowerCase().includes(q) || student.email.toLowerCase().includes(q),
-    );
-  }, [allCandidates, pickSearch]);
-
   useEffect(() => {
     loadTeachers().catch((err: Error) => setError(err.message));
   }, [loadTeachers]);
@@ -48,20 +39,12 @@ export default function AdminTeachers() {
       setRoster(null);
       setAllCandidates([]);
       setStudentId(null);
-      setPickSearch("");
       return;
     }
     setStudentId(null);
-    setPickSearch("");
     loadRoster(teacherId).catch((err: Error) => setError(err.message));
     loadCandidates(teacherId).catch((err: Error) => setError(err.message));
   }, [teacherId, loadRoster, loadCandidates]);
-
-  useEffect(() => {
-    if (studentId && !candidates.some((row) => row.id === studentId)) {
-      setStudentId(null);
-    }
-  }, [candidates, studentId]);
 
   async function onAdd(event: React.FormEvent) {
     event.preventDefault();
@@ -137,45 +120,18 @@ export default function AdminTeachers() {
           <div className="card" style={{ marginTop: 18 }}>
             <h2>{t("admin.teachers.rosterTitle", { name: selected.name })}</h2>
             <p className="muted small">{t("admin.teachers.pickStudentHint")}</p>
-            <label className="admin-field" style={{ marginTop: 12 }}>
-              <span className="admin-field-label">{t("admin.teachers.filterStudents")}</span>
-              <input
-                type="search"
-                value={pickSearch}
-                onChange={(event) => setPickSearch(event.target.value)}
-                placeholder={t("admin.teachers.filterStudentsPlaceholder")}
-                aria-label={t("admin.teachers.filterStudents")}
-                autoComplete="off"
-              />
-            </label>
             <form className="admin-search" autoComplete="off" onSubmit={(event) => void onAdd(event)}>
-              <select
-                value={studentId ?? ""}
-                onChange={(event) =>
-                  setStudentId(event.target.value ? Number(event.target.value) : null)
-                }
-                required
-                aria-label={t("admin.teachers.pickStudent")}
-                disabled={candidatesBusy}
-              >
-                <option value="">
-                  {candidatesBusy
-                    ? t("common.loading")
-                    : t("admin.teachers.pickStudentPlaceholder")}
-                </option>
-                {candidates.map((student) => (
-                  <option key={student.id} value={student.id}>
-                    {student.name} — {student.email}
-                  </option>
-                ))}
-              </select>
+              <LearnerCombobox
+                key={teacherId}
+                students={allCandidates}
+                selectedId={studentId}
+                onSelect={setStudentId}
+                busy={candidatesBusy}
+              />
               <button type="submit" className="button primary" disabled={busy || !studentId || candidatesBusy}>
                 {busy ? t("common.loading") : t("admin.teachers.addBtn")}
               </button>
             </form>
-            {!candidatesBusy && candidates.length === 0 ? (
-              <p className="muted small">{t("admin.teachers.noCandidates")}</p>
-            ) : null}
             {addOk ? <p className="muted small">{addOk}</p> : null}
           </div>
 

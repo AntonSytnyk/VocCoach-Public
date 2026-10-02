@@ -248,9 +248,11 @@ export default function TeacherStudents({ readOnly = false }: Props) {
                     <span> · </span>
                     <span>{t("teacher.mistakesWeek", { n: student.mistakesThisWeek })}</span>
                   </div>
+                  <p className="admin-subtitle teacher-profiles-heading">{t("teacher.profilesTitle")}</p>
                   <ul className="teacher-profile-chips">
                     {student.profiles.map((profile) => (
                       <li key={profile.id}>
+                        <span className="teacher-profile-badge">{t("teacher.profileBadge")}</span>
                         <CourseFlag code={profile.courseCode} size={20} />
                         <span>{profile.name}</span>
                         <span className="muted">
