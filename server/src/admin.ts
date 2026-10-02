@@ -287,7 +287,7 @@ adminRouter.get(
          )
          AND ($2 = '' OR u.email ILIKE $3 OR u.name ILIKE $3)
        ORDER BY u.name ASC, u.email ASC
-       LIMIT 120`,
+       LIMIT 500`,
       [teacherId, q, pattern],
     );
     res.json({ students: rows.rows });

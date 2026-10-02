@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
 import type { AdminTeacher, AdminTeacherRoster } from "../types";
@@ -10,22 +10,34 @@ export default function AdminTeachers() {
   const [teachers, setTeachers] = useState<AdminTeacher[]>([]);
   const [teacherId, setTeacherId] = useState<number | null>(null);
   const [roster, setRoster] = useState<AdminTeacherRoster | null>(null);
-  const [candidates, setCandidates] = useState<LinkableStudent[]>([]);
+  const [allCandidates, setAllCandidates] = useState<LinkableStudent[]>([]);
   const [pickSearch, setPickSearch] = useState("");
   const [studentId, setStudentId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [addOk, setAddOk] = useState("");
   const [busy, setBusy] = useState(false);
+  const [candidatesBusy, setCandidatesBusy] = useState(false);
 
   const loadTeachers = useCallback(() => api.getAdminTeachers().then((r) => setTeachers(r.teachers)), []);
 
   const loadRoster = useCallback((id: number) => api.getAdminTeacherStudents(id).then(setRoster), []);
 
-  const loadCandidates = useCallback(
-    (id: number, q: string) =>
-      api.getAdminTeacherLinkableStudents(id, q).then((r) => setCandidates(r.students)),
-    [],
-  );
+  const loadCandidates = useCallback((id: number) => {
+    setCandidatesBusy(true);
+    return api
+      .getAdminTeacherLinkableStudents(id, "")
+      .then((r) => setAllCandidates(r.students))
+      .finally(() => setCandidatesBusy(false));
+  }, []);
+
+  const candidates = useMemo(() => {
+    const q = pickSearch.trim().toLowerCase();
+    if (!q) return allCandidates;
+    return allCandidates.filter(
+      (student) =>
+        student.name.toLowerCase().includes(q) || student.email.toLowerCase().includes(q),
+    );
+  }, [allCandidates, pickSearch]);
 
   useEffect(() => {
     loadTeachers().catch((err: Error) => setError(err.message));
@@ -34,21 +46,22 @@ export default function AdminTeachers() {
   useEffect(() => {
     if (!teacherId) {
       setRoster(null);
-      setCandidates([]);
+      setAllCandidates([]);
       setStudentId(null);
+      setPickSearch("");
       return;
     }
     setStudentId(null);
+    setPickSearch("");
     loadRoster(teacherId).catch((err: Error) => setError(err.message));
-  }, [teacherId, loadRoster]);
+    loadCandidates(teacherId).catch((err: Error) => setError(err.message));
+  }, [teacherId, loadRoster, loadCandidates]);
 
   useEffect(() => {
-    if (!teacherId) return;
-    const timer = window.setTimeout(() => {
-      loadCandidates(teacherId, pickSearch).catch((err: Error) => setError(err.message));
-    }, pickSearch ? 200 : 0);
-    return () => window.clearTimeout(timer);
-  }, [teacherId, pickSearch, loadCandidates]);
+    if (studentId && !candidates.some((row) => row.id === studentId)) {
+      setStudentId(null);
+    }
+  }, [candidates, studentId]);
 
   async function onAdd(event: React.FormEvent) {
     event.preventDefault();
@@ -60,7 +73,7 @@ export default function AdminTeachers() {
       const result = await api.addAdminTeacherStudent(teacherId, { studentId });
       setAddOk(t("admin.teachers.addLinked", { email: result.email }));
       setStudentId(null);
-      await Promise.all([loadRoster(teacherId), loadCandidates(teacherId, pickSearch)]);
+      await Promise.all([loadRoster(teacherId), loadCandidates(teacherId)]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -73,7 +86,7 @@ export default function AdminTeachers() {
     setError("");
     try {
       await api.removeAdminTeacherStudent(teacherId, id);
-      await Promise.all([loadRoster(teacherId), loadCandidates(teacherId, pickSearch)]);
+      await Promise.all([loadRoster(teacherId), loadCandidates(teacherId)]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -106,10 +119,7 @@ export default function AdminTeachers() {
             <span className="admin-field-label">{t("admin.teachers.pickLabel")}</span>
             <select
               value={teacherId ?? ""}
-              onChange={(event) => {
-                setPickSearch("");
-                setTeacherId(event.target.value ? Number(event.target.value) : null);
-              }}
+              onChange={(event) => setTeacherId(event.target.value ? Number(event.target.value) : null)}
             >
               <option value="">{t("admin.teachers.pickPlaceholder")}</option>
               {teachers.map((teacher) => (
@@ -127,40 +137,43 @@ export default function AdminTeachers() {
           <div className="card" style={{ marginTop: 18 }}>
             <h2>{t("admin.teachers.rosterTitle", { name: selected.name })}</h2>
             <p className="muted small">{t("admin.teachers.pickStudentHint")}</p>
-            <form className="admin-vocab-toolbar" onSubmit={(event) => void onAdd(event)}>
-              <label className="admin-field admin-field-grow">
-                <span className="admin-field-label">{t("admin.teachers.filterStudents")}</span>
-                <input
-                  type="search"
-                  value={pickSearch}
-                  onChange={(event) => setPickSearch(event.target.value)}
-                  placeholder={t("admin.teachers.filterStudentsPlaceholder")}
-                  aria-label={t("admin.teachers.filterStudents")}
-                />
-              </label>
-              <label className="admin-field admin-field-grow">
-                <span className="admin-field-label">{t("admin.teachers.pickStudent")}</span>
-                <select
-                  value={studentId ?? ""}
-                  onChange={(event) =>
-                    setStudentId(event.target.value ? Number(event.target.value) : null)
-                  }
-                  required
-                  aria-label={t("admin.teachers.pickStudent")}
-                >
-                  <option value="">{t("admin.teachers.pickStudentPlaceholder")}</option>
-                  {candidates.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.name} ({student.email})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="submit" className="button primary" disabled={busy || !studentId}>
+            <label className="admin-field" style={{ marginTop: 12 }}>
+              <span className="admin-field-label">{t("admin.teachers.filterStudents")}</span>
+              <input
+                type="search"
+                value={pickSearch}
+                onChange={(event) => setPickSearch(event.target.value)}
+                placeholder={t("admin.teachers.filterStudentsPlaceholder")}
+                aria-label={t("admin.teachers.filterStudents")}
+                autoComplete="off"
+              />
+            </label>
+            <form className="admin-search" autoComplete="off" onSubmit={(event) => void onAdd(event)}>
+              <select
+                value={studentId ?? ""}
+                onChange={(event) =>
+                  setStudentId(event.target.value ? Number(event.target.value) : null)
+                }
+                required
+                aria-label={t("admin.teachers.pickStudent")}
+                disabled={candidatesBusy}
+              >
+                <option value="">
+                  {candidatesBusy
+                    ? t("common.loading")
+                    : t("admin.teachers.pickStudentPlaceholder")}
+                </option>
+                {candidates.map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.name} — {student.email}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="button primary" disabled={busy || !studentId || candidatesBusy}>
                 {busy ? t("common.loading") : t("admin.teachers.addBtn")}
               </button>
             </form>
-            {candidates.length === 0 ? (
+            {!candidatesBusy && candidates.length === 0 ? (
               <p className="muted small">{t("admin.teachers.noCandidates")}</p>
             ) : null}
             {addOk ? <p className="muted small">{addOk}</p> : null}
