@@ -72,21 +72,9 @@ export default function Account() {
       <h1>{t("account.title")}</h1>
       <p className="muted">
         {t("account.role")}:{" "}
-        <span
-          className={
-            user.role === "admin"
-              ? "badge admin-badge"
-              : user.role === "teacher"
-                ? "badge teacher-badge"
-                : "badge"
-          }
-        >
-          {user.role === "admin"
-            ? t("account.roleAdmin")
-            : user.role === "teacher"
-              ? t("account.roleTeacher")
-              : t("account.roleUser")}
-        </span>
+        {user.isAdmin ? <span className="badge admin-badge">{t("account.roleAdmin")}</span> : null}
+        {user.isTeacher ? <span className="badge teacher-badge">{t("account.roleTeacher")}</span> : null}
+        {!user.isAdmin && !user.isTeacher ? <span className="badge">{t("account.roleUser")}</span> : null}
       </p>
       <p className="muted">{t("account.hint")}</p>
       <p className="muted small">

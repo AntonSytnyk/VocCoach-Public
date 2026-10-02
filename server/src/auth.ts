@@ -12,11 +12,11 @@ import {
 } from "./guard.js";
 import { parseNativeLang } from "./languages.js";
 import { readAttributionFromRequest, trackProductEventSafe } from "./analytics.js";
-import { shouldBeAdmin, syncAdminRole, syncBootstrapTeacherRole } from "./adminGrants.js";
+import { shouldBeAdmin, syncAdminRole } from "./adminGrants.js";
 import { isBootstrapTeacher } from "./roles.js";
+import { legacyRoleColumn, userRoleFlags } from "./userRoles.js";
 import { ensureUserProfile } from "./ensureUserProfile.js";
 import { syncTeacherLinksForStudent } from "./teacherLinks.js";
-import { parseRole, roleForEmail } from "./roles.js";
 import { finishGoogle, googleEnabled, startGoogle } from "./google.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,6 +28,8 @@ type UserRow = {
   created_at: string | Date;
   password_hash?: string | null;
   role?: string | null;
+  is_admin?: boolean;
+  is_teacher?: boolean;
 };
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
@@ -45,13 +47,15 @@ function normalizeEmail(value: unknown) {
 }
 
 function mapUser(row: UserRow) {
+  const flags = userRoleFlags(row);
   return {
     id: row.id,
     email: row.email,
     name: row.name,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(row.created_at).toISOString(),
     hasPassword: Boolean(row.password_hash),
-    role: parseRole(row.role),
+    isAdmin: flags.isAdmin,
+    isTeacher: flags.isTeacher,
   };
 }
 
@@ -79,7 +83,7 @@ authRouter.get(
     }
 
     const found = await query<UserRow>(
-      `SELECT u.id, u.email, u.name, u.created_at, u.password_hash, u.role
+      `SELECT u.id, u.email, u.name, u.created_at, u.password_hash, u.role, u.is_admin, u.is_teacher
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -115,21 +119,21 @@ authRouter.post(
       return;
     }
 
-    const role = (await shouldBeAdmin(email))
-      ? "admin"
-      : isBootstrapTeacher(email)
-        ? "teacher"
-        : "user";
+    const isAdmin = await shouldBeAdmin(email);
+    const isTeacher = isBootstrapTeacher(email);
+    const flags = { isAdmin, isTeacher };
     const attribution = readAttributionFromRequest(req);
     const created = await query<UserRow>(
-      `INSERT INTO users (email, password_hash, name, role, signup_source, signup_medium, signup_campaign)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, email, name, created_at, password_hash, role`,
+      `INSERT INTO users (email, password_hash, name, role, is_admin, is_teacher, signup_source, signup_medium, signup_campaign)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, email, name, created_at, password_hash, role, is_admin, is_teacher`,
       [
         email,
         await hashPassword(password),
         name,
-        role,
+        legacyRoleColumn(flags),
+        isAdmin,
+        isTeacher,
         attribution?.source ?? "",
         attribution?.medium ?? "",
         attribution?.campaign ?? "",
@@ -160,7 +164,7 @@ authRouter.post(
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password ?? "");
     const found = await query<UserRow & { password_hash: string }>(
-      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE email = $1",
+      "SELECT id, email, name, password_hash, created_at, role, is_admin, is_teacher FROM users WHERE email = $1",
       [email],
     );
     const user = found.rows[0];
@@ -179,10 +183,9 @@ authRouter.post(
 
     await ensureUserProfile(user.id, user.name || email.split("@")[0], parseNativeLang(req.body?.nativeLang));
     await syncAdminRole(user.id, email);
-    await syncBootstrapTeacherRole(user.id, email);
     await syncTeacherLinksForStudent(user.id, email);
     const fresh = await query<UserRow>(
-      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
+      "SELECT id, email, name, password_hash, created_at, role, is_admin, is_teacher FROM users WHERE id = $1",
       [user.id],
     );
     setSessionCookie(res, await createSessionToken(user.id));
@@ -207,7 +210,7 @@ authRouter.patch(
   requireAuth,
   wrap(async (req, res) => {
     const found = await query<UserRow>(
-      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
+      "SELECT id, email, name, password_hash, created_at, role, is_admin, is_teacher FROM users WHERE id = $1",
       [req.userId],
     );
     const user = found.rows[0];
@@ -259,10 +262,10 @@ authRouter.patch(
     const passwordHash = passwordChanged ? await hashPassword(newPassword) : user.password_hash;
     const updated = await query<UserRow>(
       `UPDATE users
-       SET name = $1, email = $2, password_hash = $3, role = $4
-       WHERE id = $5
-       RETURNING id, email, name, created_at, password_hash, role`,
-      [name, email, passwordHash, roleForEmail(email), user.id],
+       SET name = $1, email = $2, password_hash = $3
+       WHERE id = $4
+       RETURNING id, email, name, created_at, password_hash, role, is_admin, is_teacher`,
+      [name, email, passwordHash, user.id],
     );
     res.json({ user: mapUser(updated.rows[0]) });
   }),
@@ -273,7 +276,7 @@ authRouter.delete(
   requireAuth,
   wrap(async (req, res) => {
     const found = await query<UserRow>(
-      "SELECT id, email, name, password_hash, created_at, role FROM users WHERE id = $1",
+      "SELECT id, email, name, password_hash, created_at, role, is_admin, is_teacher FROM users WHERE id = $1",
       [req.userId],
     );
     const user = found.rows[0];

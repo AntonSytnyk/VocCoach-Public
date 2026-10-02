@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseRole, roleChangeError, roleForEmail } from "../src/roles.js";
+import { parseRole, roleForEmail } from "../src/roles.js";
+import { adminRoleChangeError } from "../src/userRoles.js";
 
 describe("parseRole", () => {
   it("recognises teacher", () => {
@@ -22,12 +23,12 @@ describe("roleForEmail", () => {
   });
 });
 
-describe("roleChangeError", () => {
+describe("adminRoleChangeError", () => {
   it("blocks self-demotion and removing the last admin", () => {
-    expect(roleChangeError(1, 1, "user", 2)).toMatch(/own admin/);
-    expect(roleChangeError(1, 2, "user", 1)).toMatch(/At least one admin/);
-    expect(roleChangeError(1, 2, "user", 2)).toBeNull();
-    expect(roleChangeError(1, 2, "admin", 1)).toBeNull();
+    expect(adminRoleChangeError(1, 1, false, true, 2)).toMatch(/own admin/);
+    expect(adminRoleChangeError(1, 2, false, true, 1)).toMatch(/At least one admin/);
+    expect(adminRoleChangeError(1, 2, false, true, 2)).toBeNull();
+    expect(adminRoleChangeError(1, 2, true, false, 1)).toBeNull();
   });
 });
 

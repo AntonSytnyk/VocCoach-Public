@@ -2,6 +2,8 @@ import type {
   AiStatus,
   AdminAnalytics,
   AdminOverview,
+  AdminTeacher,
+  AdminTeacherRoster,
   AdminUser,
   AuthUser,
   TeacherOverview,
@@ -153,10 +155,25 @@ export const api = {
   getAdminOverview: () => request<AdminOverview>("/admin/overview"),
   searchAdminUsers: (q: string) =>
     request<{ users: AdminUser[] }>(`/admin/users${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
-  setAdminUserRole: (id: number, role: "admin" | "teacher" | "user") =>
-    request<{ user: AdminUser }>(`/admin/users/${id}/role`, {
+  setAdminUserRoles: (id: number, roles: { admin?: boolean; teacher?: boolean }) =>
+    request<{ user: AdminUser }>(`/admin/users/${id}/roles`, {
       method: "PATCH",
-      body: JSON.stringify({ role }),
+      body: JSON.stringify(roles),
+    }),
+  getAdminTeachers: () => request<{ teachers: AdminTeacher[] }>("/admin/teachers"),
+  getAdminTeacherStudents: (teacherId: number) =>
+    request<AdminTeacherRoster>(`/admin/teachers/${teacherId}/students`),
+  addAdminTeacherStudent: (teacherId: number, email: string) =>
+    request<{ email: string; linked: boolean }>(`/admin/teachers/${teacherId}/students`, {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  removeAdminTeacherStudent: (teacherId: number, studentId: number) =>
+    request<void>(`/admin/teachers/${teacherId}/students/${studentId}`, { method: "DELETE" }),
+  revokeAdminTeacherInvite: (teacherId: number, email: string) =>
+    request<void>(`/admin/teachers/${teacherId}/invites`, {
+      method: "DELETE",
+      body: JSON.stringify({ email }),
     }),
   grantAdminByEmail: (email: string) =>
     request<{ email: string }>("/admin/grants", {

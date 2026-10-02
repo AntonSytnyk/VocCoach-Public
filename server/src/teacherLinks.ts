@@ -45,14 +45,14 @@ export async function addStudentByEmail(teacherUserId: number, rawEmail: unknown
     throw Object.assign(new Error("You cannot add yourself as a student"), { status: 400 });
   }
 
-  const student = await query<{ id: number; role: string }>(
-    "SELECT id, role FROM users WHERE lower(trim(email)) = $1",
+  const student = await query<{ id: number }>(
+    "SELECT id FROM users WHERE lower(trim(email)) = $1",
     [email],
   );
   const row = student.rows[0];
   if (row) {
-    if (row.role === "admin" || row.role === "teacher") {
-      throw Object.assign(new Error("This account cannot be added as a student"), { status: 400 });
+    if (row.id === teacherUserId) {
+      throw Object.assign(new Error("You cannot add yourself as a student"), { status: 400 });
     }
     await linkTeacherToStudent(teacherUserId, row.id);
     await query("DELETE FROM teacher_student_invites WHERE teacher_user_id = $1 AND email = $2", [

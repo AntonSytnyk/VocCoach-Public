@@ -2,7 +2,8 @@ import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { NextFunction, Request, Response } from "express";
 import { query } from "./db.js";
-import { parseRole, type UserRole } from "./roles.js";
+import type { UserRole } from "./roles.js";
+import { userRoleFlags } from "./userRoles.js";
 
 const scrypt = promisify(scryptCb);
 export const SESSION_COOKIE = "vc_session";
@@ -14,7 +15,19 @@ declare module "express-serve-static-core" {
     userName?: string;
     userEmail?: string;
     userRole?: UserRole;
+    userIsAdmin?: boolean;
+    userIsTeacher?: boolean;
   }
+}
+
+function applyUserRoles(
+  req: Request,
+  row: { role: string; is_admin?: boolean; is_teacher?: boolean },
+) {
+  const flags = userRoleFlags(row);
+  req.userIsAdmin = flags.isAdmin;
+  req.userIsTeacher = flags.isTeacher;
+  req.userRole = flags.isAdmin ? "admin" : flags.isTeacher ? "teacher" : "user";
 }
 
 export function readCookie(req: Request, name: string) {
@@ -87,8 +100,15 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
     return;
   }
 
-  const found = await query<{ user_id: number; name: string; email: string; role: string }>(
-    `SELECT s.user_id, u.name, u.email, u.role
+  const found = await query<{
+    user_id: number;
+    name: string;
+    email: string;
+    role: string;
+    is_admin: boolean;
+    is_teacher: boolean;
+  }>(
+    `SELECT s.user_id, u.name, u.email, u.role, u.is_admin, u.is_teacher
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -99,7 +119,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
     req.userId = row.user_id;
     req.userName = row.name;
     req.userEmail = row.email;
-    req.userRole = parseRole(row.role);
+    applyUserRoles(req, row);
   }
   next();
 }
@@ -111,8 +131,15 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  const found = await query<{ user_id: number; name: string; email: string; role: string }>(
-    `SELECT s.user_id, u.name, u.email, u.role
+  const found = await query<{
+    user_id: number;
+    name: string;
+    email: string;
+    role: string;
+    is_admin: boolean;
+    is_teacher: boolean;
+  }>(
+    `SELECT s.user_id, u.name, u.email, u.role, u.is_admin, u.is_teacher
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token = $1 AND s.expires_at > NOW()`,
@@ -128,12 +155,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   req.userId = row.user_id;
   req.userName = row.name;
   req.userEmail = row.email;
-  req.userRole = parseRole(row.role);
+  applyUserRoles(req, row);
   next();
 }
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (req.userRole !== "admin") {
+  if (!req.userIsAdmin) {
     res.status(403).json({ error: "Admin access required" });
     return;
   }
@@ -141,7 +168,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 }
 
 export function requireTeacher(req: Request, res: Response, next: NextFunction) {
-  if (req.userRole !== "teacher") {
+  if (!req.userIsTeacher) {
     res.status(403).json({ error: "Teacher access required" });
     return;
   }

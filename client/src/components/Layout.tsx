@@ -84,7 +84,7 @@ export default function Layout() {
           >
             {t("nav.settings")}
           </NavLink>
-          {user?.role === "admin" ? (
+          {user?.isAdmin ? (
             <NavLink
               to="/admin"
               className={({ isActive }) => (isActive ? "button primary" : "button")}
@@ -92,7 +92,7 @@ export default function Layout() {
               {t("nav.admin")}
             </NavLink>
           ) : null}
-          {user?.role === "teacher" ? (
+          {user?.isTeacher ? (
             <NavLink
               to="/teacher"
               className={({ isActive }) => (isActive ? "button primary" : "button")}

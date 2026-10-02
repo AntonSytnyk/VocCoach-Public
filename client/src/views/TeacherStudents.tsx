@@ -24,7 +24,11 @@ function formatWhen(iso: string, lang: string) {
   });
 }
 
-export default function TeacherStudents() {
+type Props = {
+  readOnly?: boolean;
+};
+
+export default function TeacherStudents({ readOnly = false }: Props) {
   const { t, lang } = useT();
   const [data, setData] = useState<TeacherOverview | null>(null);
   const [error, setError] = useState("");
@@ -185,26 +189,30 @@ export default function TeacherStudents() {
     <div className="admin-tab-panel">
       {error ? <p className="error">{error}</p> : null}
 
-      <div className="card">
-        <h2>{t("teacher.addTitle")}</h2>
-        <p className="muted small">{t("teacher.addHint")}</p>
-        <form className="admin-search" onSubmit={(event) => void onAdd(event)}>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder={t("teacher.addEmail")}
-            aria-label={t("teacher.addEmail")}
-            required
-          />
-          <button type="submit" className="button primary" disabled={addBusy}>
-            {addBusy ? t("common.loading") : t("teacher.addBtn")}
-          </button>
-        </form>
-        {addOk ? <p className="muted small">{addOk}</p> : null}
-      </div>
+      {readOnly ? <p className="muted small">{t("teacher.rosterReadOnly")}</p> : null}
 
-      {data.pendingStudents.length > 0 ? (
+      {!readOnly ? (
+        <div className="card">
+          <h2>{t("teacher.addTitle")}</h2>
+          <p className="muted small">{t("teacher.addHint")}</p>
+          <form className="admin-search" onSubmit={(event) => void onAdd(event)}>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder={t("teacher.addEmail")}
+              aria-label={t("teacher.addEmail")}
+              required
+            />
+            <button type="submit" className="button primary" disabled={addBusy}>
+              {addBusy ? t("common.loading") : t("teacher.addBtn")}
+            </button>
+          </form>
+          {addOk ? <p className="muted small">{addOk}</p> : null}
+        </div>
+      ) : null}
+
+      {!readOnly && data.pendingStudents.length > 0 ? (
         <div className="card" style={{ marginTop: 18 }}>
           <h2>{t("teacher.pendingTitle")}</h2>
           <p className="muted small">{t("teacher.pendingHint")}</p>
@@ -270,9 +278,11 @@ export default function TeacherStudents() {
                   <button type="button" className="button primary" onClick={() => setSelectedId(student.id)}>
                     {t("teacher.viewActivity")}
                   </button>
-                  <button type="button" className="button" onClick={() => void removeStudent(student.id)}>
-                    {t("teacher.removeStudent")}
-                  </button>
+                  {!readOnly ? (
+                    <button type="button" className="button" onClick={() => void removeStudent(student.id)}>
+                      {t("teacher.removeStudent")}
+                    </button>
+                  ) : null}
                 </div>
               </li>
             ))}

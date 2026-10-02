@@ -5,12 +5,7 @@ import { courseMeta } from "./vocab.js";
 import { dateOnly, utcToday, utcYesterday } from "./streak.js";
 import { parseTopicInput, pickWordsByTopic } from "./topicPick.js";
 import { CEFR_LEVELS, type CefrLevel, type Word, type WordStatus } from "./types.js";
-import {
-  addStudentByEmail,
-  removeStudentLink,
-  revokeStudentInvite,
-  studentOnRoster,
-} from "./teacherLinks.js";
+import { studentOnRoster } from "./teacherLinks.js";
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -176,46 +171,17 @@ teacherRouter.get(
   }),
 );
 
-teacherRouter.post(
-  "/students",
-  wrap(async (req, res) => {
-    try {
-      const result = await addStudentByEmail(req.userId!, req.body?.email);
-      res.status(result.linked ? 201 : 202).json(result);
-    } catch (error) {
-      const status = (error as { status?: number }).status ?? 500;
-      const message = error instanceof Error ? error.message : "Request failed";
-      res.status(status).json({ error: message });
-    }
-  }),
-);
+teacherRouter.post("/students", (_req, res) => {
+  res.status(403).json({ error: "Students are assigned by an administrator" });
+});
 
-teacherRouter.delete(
-  "/students/:studentId",
-  wrap(async (req, res) => {
-    const studentId = Number(req.params.studentId);
-    if (!Number.isFinite(studentId) || studentId < 1) {
-      res.status(400).json({ error: "Invalid student" });
-      return;
-    }
-    await removeStudentLink(req.userId!, studentId);
-    res.status(204).end();
-  }),
-);
+teacherRouter.delete("/students/:studentId", (_req, res) => {
+  res.status(403).json({ error: "Students are assigned by an administrator" });
+});
 
-teacherRouter.delete(
-  "/invites",
-  wrap(async (req, res) => {
-    try {
-      await revokeStudentInvite(req.userId!, req.body?.email ?? req.query.email);
-      res.status(204).end();
-    } catch (error) {
-      const status = (error as { status?: number }).status ?? 500;
-      const message = error instanceof Error ? error.message : "Request failed";
-      res.status(status).json({ error: message });
-    }
-  }),
-);
+teacherRouter.delete("/invites", (_req, res) => {
+  res.status(403).json({ error: "Students are assigned by an administrator" });
+});
 
 teacherRouter.get(
   "/students/:studentId/vocabulary",

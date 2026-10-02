@@ -7,7 +7,7 @@ export default function Teacher() {
   const { user } = useAuth();
   const { t } = useT();
 
-  if (user?.role !== "teacher") {
+  if (!user?.isTeacher) {
     return <Navigate to="/" replace />;
   }
 
@@ -16,7 +16,7 @@ export default function Teacher() {
       <div className="eyebrow">{t("teacher.eyebrow")}</div>
       <h1>{t("teacher.title")}</h1>
       <p className="muted">{t("teacher.hint")}</p>
-      <TeacherStudents />
+      <TeacherStudents readOnly />
     </>
   );
 }

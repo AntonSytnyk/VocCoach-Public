@@ -1,5 +1,6 @@
 import { query } from "./db.js";
-import { isBootstrapTeacher, normalizeRoleEmail, roleForEmail } from "./roles.js";
+import { normalizeRoleEmail, roleForEmail } from "./roles.js";
+import { legacyRoleColumn } from "./userRoles.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,7 +21,6 @@ export async function hasAdminGrant(email: string) {
 
 export async function shouldBeAdmin(email: string) {
   const normalized = normalizeRoleEmail(email);
-  if (isBootstrapTeacher(normalized)) return false;
   if (roleForEmail(normalized) === "admin") return true;
   return hasAdminGrant(normalized);
 }
@@ -28,14 +28,11 @@ export async function shouldBeAdmin(email: string) {
 /** Promote user if bootstrap list or admin grant applies. */
 export async function syncAdminRole(userId: number, email: string) {
   if (!(await shouldBeAdmin(email))) return;
-  await query("UPDATE users SET role = 'admin' WHERE id = $1", [userId]);
-}
-
-export async function syncBootstrapTeacherRole(userId: number, email: string) {
-  if (!isBootstrapTeacher(email)) return;
-  const normalized = normalizeRoleEmail(email);
-  await query("DELETE FROM admin_grants WHERE email = $1", [normalized]);
-  await query("UPDATE users SET role = 'teacher' WHERE id = $1", [userId]);
+  await query(
+    `UPDATE users SET is_admin = true, role = 'admin'
+     WHERE id = $1`,
+    [userId],
+  );
 }
 
 export async function grantAdminByEmail(email: string, grantedBy?: number) {
@@ -75,7 +72,11 @@ export async function revokeAdminGrant(email: string) {
   }
 
   await query("DELETE FROM admin_grants WHERE email = $1", [normalized]);
-  await query("UPDATE users SET role = 'user' WHERE lower(trim(email)) = $1 AND role = 'admin'", [
-    normalized,
-  ]);
+  await query(
+    `UPDATE users
+     SET is_admin = false,
+         role = CASE WHEN is_teacher THEN 'teacher' ELSE 'user' END
+     WHERE lower(trim(email)) = $1 AND is_admin = true`,
+    [normalized],
+  );
 }

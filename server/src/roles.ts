@@ -3,8 +3,8 @@ export type UserRole = "user" | "teacher" | "admin";
 /** Accounts that always receive the admin role (also re-applied on DB migrate). */
 export const BOOTSTRAP_ADMIN_EMAILS = ["anton.sytnyk@gmail.com"];
 
-/** Always teacher (not admin) on migrate and in admin sync. */
-export const BOOTSTRAP_TEACHER_EMAILS = ["dima08.sytnyk@gmail.com"];
+/** Default teacher flag for new sign-ups only (admins can change later). */
+export const BOOTSTRAP_TEACHER_EMAILS: string[] = [];
 
 export function isBootstrapTeacher(email: string) {
   return BOOTSTRAP_TEACHER_EMAILS.includes(normalizeRoleEmail(email));

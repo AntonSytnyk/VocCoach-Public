@@ -185,7 +185,10 @@ export type SuggestResult = {
   source: "ai" | "bank";
 };
 
-export type UserRole = "user" | "teacher" | "admin";
+export type UserRoles = {
+  isAdmin: boolean;
+  isTeacher: boolean;
+};
 
 export type AuthUser = {
   id: number;
@@ -193,7 +196,8 @@ export type AuthUser = {
   name: string;
   createdAt: string;
   hasPassword: boolean;
-  role: UserRole;
+  isAdmin: boolean;
+  isTeacher: boolean;
 };
 
 export type AdminOverview = {
@@ -202,15 +206,27 @@ export type AdminOverview = {
   words: number;
   admins: { email: string; name: string; createdAt: string }[];
   pendingAdmins: { email: string; grantedAt: string }[];
-  you: { email: string; name: string; role: UserRole };
+  you: { email: string; name: string; isAdmin: boolean; isTeacher: boolean };
 };
 
 export type AdminUser = {
   id: number;
   email: string;
   name: string;
-  role: UserRole;
+  isAdmin: boolean;
+  isTeacher: boolean;
   createdAt: string;
+};
+
+export type AdminTeacher = {
+  id: number;
+  email: string;
+  name: string;
+};
+
+export type AdminTeacherRoster = {
+  students: { id: number; email: string; name: string }[];
+  pendingStudents: { email: string; invitedAt: string }[];
 };
 
 export type TeacherStudentProfile = {

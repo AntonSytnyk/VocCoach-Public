@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
-import { BOOTSTRAP_ADMIN_EMAILS, BOOTSTRAP_TEACHER_EMAILS, normalizeRoleEmail } from "./roles.js";
+import { BOOTSTRAP_ADMIN_EMAILS, normalizeRoleEmail } from "./roles.js";
 import { COURSES, insertStarterVocab, parseCourseCode, repairPolishDefinitions } from "./vocab.js";
 
 type QueryResult<T> = { rows: T[] };
@@ -119,6 +119,10 @@ async function migrate(query: QueryFn) {
   await query("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL");
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT");
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user'");
+  await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false");
+  await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_teacher BOOLEAN NOT NULL DEFAULT false");
+  await query("UPDATE users SET is_admin = true WHERE role = 'admin' AND is_admin = false");
+  await query("UPDATE users SET is_teacher = true WHERE role = 'teacher' AND is_teacher = false");
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_source TEXT NOT NULL DEFAULT ''");
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_medium TEXT NOT NULL DEFAULT ''");
   await query("ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_campaign TEXT NOT NULL DEFAULT ''");
@@ -138,7 +142,11 @@ async function migrate(query: QueryFn) {
   await query("CREATE INDEX IF NOT EXISTS product_events_user_id_idx ON product_events (user_id)");
   await query("CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_idx ON users (google_id) WHERE google_id IS NOT NULL");
   for (const email of BOOTSTRAP_ADMIN_EMAILS) {
-    await query("UPDATE users SET role = 'admin' WHERE lower(trim(email)) = $1", [normalizeRoleEmail(email)]);
+    const normalized = normalizeRoleEmail(email);
+    await query(
+      "UPDATE users SET is_admin = true, role = 'admin' WHERE lower(trim(email)) = $1",
+      [normalized],
+    );
   }
   await query(`
     CREATE TABLE IF NOT EXISTS admin_grants (
@@ -147,11 +155,6 @@ async function migrate(query: QueryFn) {
       granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
-  for (const email of BOOTSTRAP_TEACHER_EMAILS) {
-    const normalized = normalizeRoleEmail(email);
-    await query("DELETE FROM admin_grants WHERE email = $1", [normalized]);
-    await query("UPDATE users SET role = 'teacher' WHERE lower(trim(email)) = $1", [normalized]);
-  }
   await query(`
     CREATE TABLE IF NOT EXISTS teacher_student_links (
       teacher_user_id INTEGER NOT NULL,

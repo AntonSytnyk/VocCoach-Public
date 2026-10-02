@@ -5,8 +5,9 @@ import { query } from "./db.js";
 import { readAttributionFromRequest, trackProductEventSafe } from "./analytics.js";
 import { createSessionToken, setSessionCookie } from "./guard.js";
 import { parseNativeLang } from "./languages.js";
-import { shouldBeAdmin, syncAdminRole, syncBootstrapTeacherRole } from "./adminGrants.js";
+import { shouldBeAdmin, syncAdminRole } from "./adminGrants.js";
 import { isBootstrapTeacher } from "./roles.js";
+import { legacyRoleColumn } from "./userRoles.js";
 import { syncTeacherLinksForStudent } from "./teacherLinks.js";
 
 const OAUTH_COOKIE = "vc_oauth";
@@ -143,21 +144,21 @@ export async function finishGoogle(req: Request, res: Response) {
           [info.sub, name, userId],
         );
       } else {
-        const role = (await shouldBeAdmin(email))
-          ? "admin"
-          : isBootstrapTeacher(email)
-            ? "teacher"
-            : "user";
+        const isAdmin = await shouldBeAdmin(email);
+        const isTeacher = isBootstrapTeacher(email);
+        const flags = { isAdmin, isTeacher };
         const attribution = readAttributionFromRequest(req);
         const created = await query<{ id: number }>(
-          `INSERT INTO users (email, password_hash, name, google_id, role, signup_source, signup_medium, signup_campaign)
-           VALUES ($1, NULL, $2, $3, $4, $5, $6, $7)
+          `INSERT INTO users (email, password_hash, name, google_id, role, is_admin, is_teacher, signup_source, signup_medium, signup_campaign)
+           VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, $9)
            RETURNING id`,
           [
             email,
             name,
             info.sub,
-            role,
+            legacyRoleColumn(flags),
+            isAdmin,
+            isTeacher,
             attribution?.source ?? "",
             attribution?.medium ?? "",
             attribution?.campaign ?? "",
@@ -183,7 +184,6 @@ export async function finishGoogle(req: Request, res: Response) {
     if (!userId) throw new Error("user");
     await ensureUserProfile(userId, name, localeLang);
     await syncAdminRole(userId, email);
-    await syncBootstrapTeacherRole(userId, email);
     await syncTeacherLinksForStudent(userId, email);
     setSessionCookie(res, await createSessionToken(userId));
     res.redirect(`${origin}/`);

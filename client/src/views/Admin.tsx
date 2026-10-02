@@ -4,7 +4,9 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { useT } from "../i18n";
 import type { AdminAnalytics, AdminOverview, AdminUser } from "../types";
-type AdminTab = "analytics" | "team";
+import AdminTeachers from "./AdminTeachers";
+
+type AdminTab = "analytics" | "team" | "teachers";
 
 const LOCALE: Record<string, string> = {
   en: "en-GB",
@@ -51,7 +53,8 @@ export default function Admin() {
   const [analyticsCampaign, setAnalyticsCampaign] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const tab: AdminTab = tabParam === "analytics" ? "analytics" : "team";
+  const tab: AdminTab =
+    tabParam === "analytics" ? "analytics" : tabParam === "teachers" ? "teachers" : "team";
 
   function selectTab(next: AdminTab) {
     const params = new URLSearchParams(searchParams);
@@ -127,11 +130,11 @@ export default function Admin() {
     }
   }
 
-  async function setRole(account: AdminUser, next: "admin" | "teacher" | "user") {
+  async function patchRoles(account: AdminUser, patch: { admin?: boolean; teacher?: boolean }) {
     setRoleError("");
     setBusyId(account.id);
     try {
-      const { user: updated } = await api.setAdminUserRole(account.id, next);
+      const { user: updated } = await api.setAdminUserRoles(account.id, patch);
       setAccounts((list) => list.map((row) => (row.id === updated.id ? updated : row)));
       await loadOverview();
     } catch (err) {
@@ -142,7 +145,7 @@ export default function Admin() {
     }
   }
 
-  if (user?.role !== "admin") {
+  if (!user?.isAdmin) {
     return <Navigate to="/" replace />;
   }
 
@@ -179,9 +182,20 @@ export default function Admin() {
         >
           {t("admin.tabAnalytics")}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "teachers"}
+          className={tab === "teachers" ? "selected" : ""}
+          onClick={() => selectTab("teachers")}
+        >
+          {t("admin.tabTeachers")}
+        </button>
       </div>
 
-      {tab === "analytics" ? (
+      {tab === "teachers" ? (
+        <AdminTeachers />
+      ) : tab === "analytics" ? (
       <div className="card admin-tab-panel">
         <h2>{t("admin.analyticsTitle")}</h2>
         <p className="muted small">{t("admin.analyticsHint")}</p>
@@ -350,71 +364,35 @@ export default function Admin() {
                 <span className="muted small">{account.email}</span>
               </div>
               <div className="admin-user-actions admin-role-buttons">
-                <span
-                  className={`badge ${
-                    account.role === "admin"
-                      ? "admin-badge"
-                      : account.role === "teacher"
-                        ? "teacher-badge"
-                        : ""
-                  }`}
-                >
-                  {account.role === "admin"
-                    ? t("account.roleAdmin")
-                    : account.role === "teacher"
-                      ? t("account.roleTeacher")
-                      : t("account.roleUser")}
-                </span>
-                {account.role === "admin" && account.email === data.you.email ? (
+                {account.isAdmin ? (
+                  <span className="badge admin-badge">{t("account.roleAdmin")}</span>
+                ) : null}
+                {account.isTeacher ? (
+                  <span className="badge teacher-badge">{t("account.roleTeacher")}</span>
+                ) : null}
+                {!account.isAdmin && !account.isTeacher ? (
+                  <span className="badge">{t("account.roleUser")}</span>
+                ) : null}
+                {account.isAdmin && account.email === data.you.email ? (
                   <span className="muted small">{t("admin.youAreAdmin")}</span>
-                ) : account.role === "admin" ? (
+                ) : (
                   <button
                     type="button"
                     className="button"
                     disabled={busyId === account.id}
-                    onClick={() => setRole(account, "user")}
+                    onClick={() => void patchRoles(account, { admin: !account.isAdmin })}
                   >
-                    {t("admin.removeAdmin")}
+                    {account.isAdmin ? t("admin.removeAdmin") : t("admin.makeAdmin")}
                   </button>
-                ) : account.role === "teacher" ? (
-                  <>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busyId === account.id}
-                      onClick={() => setRole(account, "user")}
-                    >
-                      {t("admin.removeTeacher")}
-                    </button>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busyId === account.id}
-                      onClick={() => setRole(account, "admin")}
-                    >
-                      {t("admin.makeAdmin")}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busyId === account.id}
-                      onClick={() => setRole(account, "teacher")}
-                    >
-                      {t("admin.makeTeacher")}
-                    </button>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busyId === account.id}
-                      onClick={() => setRole(account, "admin")}
-                    >
-                      {t("admin.makeAdmin")}
-                    </button>
-                  </>
                 )}
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busyId === account.id}
+                  onClick={() => void patchRoles(account, { teacher: !account.isTeacher })}
+                >
+                  {account.isTeacher ? t("admin.removeTeacher") : t("admin.makeTeacher")}
+                </button>
               </div>
             </li>
           ))}
