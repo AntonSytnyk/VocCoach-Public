@@ -35,7 +35,14 @@ export async function vocabCoverage(
   requestedTopic?: string,
 ) {
   const cells = await loadCells(profileId, courseCode);
-  const levels = CEFR_LEVELS.map((level) => rollup(cells.filter((row) => row.level === level), level));
+  const levels = CEFR_LEVELS.map((level) => {
+    const row = rollup(cells.filter((entry) => entry.level === level), level);
+    // Empty A1/C2 bands are normal when you study one level — only the profile level can be a "gap".
+    return {
+      ...row,
+      hole: level === profileLevel && row.total < HOLE,
+    };
+  });
   const topics = [...SUGGEST_TOPICS, "other"]
     .map((topic) => rollup(cells.filter((row) => row.topic === topic), topic))
     .filter((row) => row.key !== "other" || row.total > 0);

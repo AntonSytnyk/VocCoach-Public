@@ -222,9 +222,9 @@ export default function Dashboard() {
             return (
               <li key={row.key} className="dash-level-item">
                 <Link
-                  to="/vocabulary"
+                  to={row.hole ? "/suggest" : "/vocabulary"}
                   className={`dash-level-ring${row.hole ? " has-hole" : ""}${focused ? " is-focus" : ""}`}
-                  title={row.hole ? t("dash.hole") : undefined}
+                  title={row.hole ? t("dash.holeHint", { n: 3 }) : undefined}
                   aria-current={focused ? "true" : undefined}
                 >
                   <span
@@ -235,7 +235,7 @@ export default function Dashboard() {
                   <span className="dash-level-ring__label">{row.key}</span>
                 </Link>
                 <span className={`dash-level-ring__caption${row.hole ? " is-hole" : ""}`}>
-                  {row.hole ? t("dash.hole") : ""}
+                  {row.hole ? t("dash.hole") : focused ? t("dash.levelFocus") : ""}
                 </span>
               </li>
             );

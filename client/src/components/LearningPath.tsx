@@ -17,7 +17,7 @@ export type PathNode = {
 };
 
 function PathIcon({ kind }: { kind: PathNode["icon"] }) {
-  const common = { width: 32, height: 32, viewBox: "0 0 32 32", "aria-hidden": true as const };
+  const common = { width: 28, height: 28, viewBox: "0 0 32 32", "aria-hidden": true as const };
   switch (kind) {
     case "practice":
       return (
@@ -110,45 +110,44 @@ type Props = {
 
 export default function LearningPath({ nodes, mascotLine, mascotMood = "idle" }: Props) {
   const { t } = useT();
-  const activeIndex = nodes.findIndex((n) => n.state === "active");
-  const buddyIndex = activeIndex >= 0 ? activeIndex : nodes.findIndex((n) => n.state === "ready");
 
   return (
     <div className="learning-path">
-      <div className="learning-path__spine" aria-hidden="true" />
-      <ol className="learning-path__list">
-        {nodes.map((node, index) => {
-          const side = index % 2 === 0 ? "left" : "right";
-          const showBuddy = buddyIndex === index && mascotLine;
-          return (
-            <li key={node.id} className={`learning-path__row is-${side}`}>
-              {showBuddy ? (
-                <div className="learning-path__buddy" aria-hidden="true">
-                  <Mascot mood={mascotMood} size={88} />
-                  <p>{mascotLine}</p>
-                </div>
-              ) : null}
-              <Link
-                to={node.to}
-                className={`path-node path-node--${node.state}`}
-                aria-current={node.state === "active" ? "step" : undefined}
-              >
-                <span className="path-node__ring">
-                  <span className="path-node__icon">
-                    <PathIcon kind={node.icon} />
+      {mascotLine ? (
+        <div className="learning-path__coach">
+          <Mascot mood={mascotMood} size={72} />
+          <p>{mascotLine}</p>
+        </div>
+      ) : null}
+      <div className="learning-path__track">
+        <div className="learning-path__spine" aria-hidden="true" />
+        <ol className="learning-path__list">
+          {nodes.map((node, index) => {
+            const side = index % 2 === 0 ? "left" : "right";
+            return (
+              <li key={node.id} className={`learning-path__row is-${side}`}>
+                <Link
+                  to={node.to}
+                  className={`path-node path-node--${node.state}`}
+                  aria-current={node.state === "active" ? "step" : undefined}
+                >
+                  <span className="path-node__ring">
+                    <span className="path-node__icon">
+                      <PathIcon kind={node.icon} />
+                    </span>
                   </span>
-                </span>
-                <span className="path-node__text">
-                  <span className="path-node__title">{t(node.titleKey)}</span>
-                  {node.hintKey ? (
-                    <span className="path-node__hint">{t(node.hintKey, node.hintVars)}</span>
-                  ) : null}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
+                  <span className="path-node__text">
+                    <span className="path-node__title">{t(node.titleKey)}</span>
+                    {node.hintKey ? (
+                      <span className="path-node__hint">{t(node.hintKey, node.hintVars)}</span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }

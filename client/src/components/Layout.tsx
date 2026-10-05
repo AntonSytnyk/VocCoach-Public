@@ -26,10 +26,46 @@ export default function Layout() {
 
   return (
     <>
-      <header>
-        <Link to="/" className="brand" aria-label={t("nav.dashboard")}>
-          Vocabulary <span>Coach</span>
-        </Link>
+      <header className="app-header">
+        <div className="app-header__top">
+          <Link to="/" className="brand" aria-label={t("nav.dashboard")}>
+            Vocabulary <span>Coach</span>
+          </Link>
+          <div className="header-tools header-tools--mobile">
+            {current ? (
+              <NavLink
+                to="/"
+                className="streak-chip"
+                title={`${current.streak}-day streak · ${current.practiceToday}/${current.dailyGoal} today`}
+              >
+                <span aria-hidden="true">🔥</span>
+                <span>{current.streak}</span>
+              </NavLink>
+            ) : null}
+            {current ? (
+              <NavLink to="/courses" className="course-chip" title={t("nav.changeCourse")}>
+                <CourseFlag code={current.courseCode} size={28} />
+                <span className="course-chip__name">{current.courseName || "English"}</span>
+              </NavLink>
+            ) : null}
+            {current ? (
+              <label className="profile-switch">
+                <Avatar profile={current} />
+                <select
+                  value={current.id}
+                  onChange={(event) => select(Number(event.target.value))}
+                  aria-label={t("nav.switchProfile")}
+                >
+                  {profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
+        </div>
         <ScrollNav>
           {links.map((link) => (
             <NavLink
@@ -42,7 +78,7 @@ export default function Layout() {
             </NavLink>
           ))}
         </ScrollNav>
-        <div className="header-tools">
+        <div className="header-tools header-tools--desktop">
           {user ? <TourButton /> : null}
           {current ? (
             <NavLink

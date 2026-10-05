@@ -7,7 +7,7 @@ import { openWalkthrough } from "../walkthrough";
 
 export default function Account() {
   const { t } = useT();
-  const { user, updateAccount, deleteAccount } = useAuth();
+  const { user, updateAccount, deleteAccount, logout } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -81,6 +81,19 @@ export default function Account() {
       <p className="muted small">
         {t("account.profilesLink")} <Link to="/profiles">{t("nav.profiles")}</Link>
       </p>
+
+      <div className="account-mobile-links">
+        <Link className="button" to="/profiles">{t("nav.profiles")}</Link>
+        {user.isAdmin ? (
+          <Link className="button" to="/admin">{t("nav.admin")}</Link>
+        ) : null}
+        {user.isTeacher ? (
+          <Link className="button" to="/teacher">{t("nav.teacher")}</Link>
+        ) : null}
+        <button type="button" onClick={() => void logout()}>
+          {t("nav.logout")}
+        </button>
+      </div>
 
       <div className="card">
         <form onSubmit={(event) => void onSave(event)}>
