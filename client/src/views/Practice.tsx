@@ -8,7 +8,8 @@ import {
   buildSession,
   formatWordHint,
   isPracticeMode,
-  PRACTICE_MODES,
+  PRIMARY_PRACTICE_MODE,
+  SECONDARY_PRACTICE_MODES,
   wordHintPrefix,
   type Exercise,
   type PracticeMode,
@@ -372,7 +373,7 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
   } else if ((due ?? 0) > 0) {
     mood = "think";
     line = t("practice.lexDue", { n: due ?? 0 });
-    action = { label: t("practice.lexStartMixed"), run: () => onStart("mixed") };
+    action = { label: t("practice.lexStartGap"), run: () => onStart(PRIMARY_PRACTICE_MODE) };
   } else if (due === 0 && weak === 0 && goal > 0 && today >= goal) {
     mood = "cheer";
     line = t("practice.lexGoal");
@@ -391,16 +392,46 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
           </div>
         ) : null}
       </LexBubble>
-      <div className="eyebrow">{t("practice.eyebrow")}</div>
-      <h1>{t("practice.title")}</h1>
-      <p className="muted">{t("practice.hint")}</p>
-      <div className="mode-grid">
-        {PRACTICE_MODES.map((item) => (
-          <button key={item.id} className="mode-card" type="button" onClick={() => onStart(item.id)}>
-            <strong>{t(`practice.${item.id}`)}</strong>
-            <span className="muted">{t(`practice.${item.id}Hint`)}</span>
-          </button>
-        ))}
+      <div className="practice-picker">
+        <div className="eyebrow">{t("practice.eyebrow")}</div>
+        <h1>{t("practice.title")}</h1>
+        <p className="muted practice-picker__lead">{t("practice.hint")}</p>
+
+        <button
+          type="button"
+          className="practice-hero"
+          onClick={() => onStart(PRIMARY_PRACTICE_MODE)}
+        >
+          <div className="practice-hero__top">
+            <span className="practice-hero__badge">{t("practice.gapFeatured")}</span>
+            {due !== null && due > 0 ? (
+              <span className="practice-hero__due">{t("practice.dueCount", { n: due })}</span>
+            ) : (
+              <span className="practice-hero__due practice-hero__due--empty" aria-hidden="true" />
+            )}
+          </div>
+          <span className="practice-hero__gap" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
+          <strong className="practice-hero__title">{t("practice.gap")}</strong>
+          <span className="practice-hero__hint">{t("practice.gapHint")}</span>
+          <span className="practice-hero__cta">{t("practice.startGap")}</span>
+        </button>
+
+        <h2 className="practice-secondary__title">{t("practice.otherModes")}</h2>
+        <p className="muted small practice-secondary__hint">{t("practice.otherModesHint")}</p>
+        <div className="practice-secondary-grid">
+          {SECONDARY_PRACTICE_MODES.map((id) => (
+            <button key={id} className="practice-secondary-card" type="button" onClick={() => onStart(id)}>
+              <strong>{t(`practice.${id}`)}</strong>
+              <span className="muted">{t(`practice.${id}Hint`)}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </>
   );

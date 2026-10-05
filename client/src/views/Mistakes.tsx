@@ -72,7 +72,7 @@ export default function Mistakes() {
           </div>
         ) : (
           <div className="mascot-actions">
-            <Link className="button" to="/practice">
+            <Link className="button" to="/practice?mode=gap">
               {t("dash.start")}
             </Link>
           </div>
@@ -115,7 +115,7 @@ export default function Mistakes() {
           <p className="muted">
             Wrong answers and Again ratings from practice will land here so you can see the mix-ups.
           </p>
-          <Link className="button primary" to="/practice">
+          <Link className="button primary" to="/practice?mode=gap">
             Start practice
           </Link>
         </div>

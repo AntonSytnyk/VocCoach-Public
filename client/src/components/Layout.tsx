@@ -5,6 +5,9 @@ import { Avatar } from "../avatar";
 import { CourseFlag } from "../flag";
 import { useT } from "../i18n";
 import { useProfile } from "../profile";
+import MobileDock from "./MobileDock";
+import TourButton from "./TourButton";
+import Walkthrough from "./Walkthrough";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -40,6 +43,7 @@ export default function Layout() {
           ))}
         </ScrollNav>
         <div className="header-tools">
+          {user ? <TourButton /> : null}
           {current ? (
             <NavLink
               to="/"
@@ -107,7 +111,7 @@ export default function Layout() {
           ) : null}
         </div>
       </header>
-      <main>
+      <main className="app-main">
         {!ready ? <p className="muted">{t("common.loading")}</p> : null}
         {error ? (
           <div className="card empty">
@@ -119,6 +123,9 @@ export default function Layout() {
         ) : null}
         {ready && !error ? <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} /> : null}
       </main>
+      <MobileDock />
+      {user ? <TourButton variant="float" /> : null}
+      <Walkthrough />
     </>
   );
 }

@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { api, isApiNetworkError } from "../api";
+import { CourseFlag } from "../flag";
+import LearningPath, { type PathNode } from "../components/LearningPath";
 import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
 import { useProfile } from "../profile";
 import type { Stats } from "../types";
+
+function topicLabel(t: (key: string) => string, key: string) {
+  const id = `topic.${key}`;
+  const label = t(id);
+  return label === id ? key : label;
+}
 
 export default function Dashboard() {
   const { current } = useProfile();
@@ -39,6 +47,94 @@ export default function Dashboard() {
     };
   }, [error, current?.id, current?.courseCode]);
 
+  const pathNodes = useMemo((): PathNode[] => {
+    if (!stats) return [];
+    const due = stats.due;
+    const weak = stats.weak ?? 0;
+    const goal = current?.dailyGoal || 10;
+    const today = current?.practiceToday ?? 0;
+    const goalMet = today >= goal;
+    const mastery = stats.masteryPercent ?? 0;
+
+    const practiceState =
+      due > 0 ? "active" : goalMet ? "done" : today > 0 ? "ready" : "active";
+    const mistakesState =
+      weak > 0 && due === 0 && !goalMet ? "active" : weak > 0 ? "ready" : "muted";
+
+    return [
+      {
+        id: "practice",
+        to: "/practice?mode=gap",
+        titleKey: "dash.pathPractice",
+        hintKey: due > 0 ? "dash.pathPracticeDue" : "dash.pathPracticeOk",
+        hintVars: due > 0 ? { n: due } : undefined,
+        state: practiceState,
+        icon: "practice",
+      },
+      {
+        id: "vocab",
+        to: "/vocabulary",
+        titleKey: "dash.pathVocab",
+        hintKey: "dash.pathVocabHint",
+        state: stats.total > 0 ? "ready" : "muted",
+        icon: "vocab",
+      },
+      {
+        id: "add",
+        to: "/words/new",
+        titleKey: "dash.pathAdd",
+        hintKey: "dash.pathAddHint",
+        state: "ready",
+        icon: "add",
+      },
+      {
+        id: "text",
+        to: "/from-text",
+        titleKey: "dash.pathText",
+        hintKey: "dash.pathTextHint",
+        state: "ready",
+        icon: "text",
+      },
+      {
+        id: "suggest",
+        to: "/suggest",
+        titleKey: "dash.pathSuggest",
+        hintKey: "dash.pathSuggestHint",
+        state: "ready",
+        icon: "suggest",
+      },
+      {
+        id: "mistakes",
+        to: "/mistakes",
+        titleKey: "dash.pathMistakes",
+        hintKey: weak > 0 ? "dash.pathMistakesActive" : "dash.pathMistakesClear",
+        state: mistakesState,
+        icon: "mistakes",
+      },
+      {
+        id: "chest",
+        to: "/vocabulary",
+        titleKey: "dash.pathChest",
+        hintKey: "dash.pathChestHint",
+        state: mastery >= 25 ? "done" : mastery > 0 ? "ready" : "muted",
+        icon: "chest",
+      },
+    ];
+  }, [stats, current?.dailyGoal, current?.practiceToday]);
+
+  const mascot = useMemo(() => {
+    const name = current?.name?.split(/\s+/)[0] || "";
+    const due = stats?.due ?? 0;
+    const goal = current?.dailyGoal || 10;
+    const today = current?.practiceToday ?? 0;
+    const streak = current?.streak ?? 0;
+    if (!stats) return { line: "", mood: "idle" as const };
+    if (today >= goal) return { line: t("dash.mascotGoal"), mood: "cheer" as const };
+    if (due > 0) return { line: t("dash.mascotDue", { n: due }), mood: "idle" as const };
+    if (streak > 2) return { line: t("dash.mascotStreak"), mood: "cheer" as const };
+    return { line: t("dash.mascotHello", { name }), mood: "idle" as const };
+  }, [stats, current, t]);
+
   if (error) {
     return (
       <div className="card empty">
@@ -50,81 +146,119 @@ export default function Dashboard() {
     );
   }
 
-  if (!stats) {
+  if (!stats || !current) {
     return <p className="muted">{t("dash.loading")}</p>;
   }
 
-  const native = nativeLangMeta(current?.nativeLang);
-  const goal = current?.dailyGoal || 10;
-  const today = current?.practiceToday ?? 0;
+  const native = nativeLangMeta(current.nativeLang);
+  const goal = current.dailyGoal || 10;
+  const today = current.practiceToday ?? 0;
   const goalPercent = Math.min(100, Math.round((today / goal) * 100));
-  const streak = current?.streak ?? 0;
+  const streak = current.streak ?? 0;
+  const focusTopic = topicLabel(t, stats.focus.topic);
+  const levelRow = stats.levels.find((row) => row.key === stats.focus.level);
 
   return (
-    <>
-      <div className="eyebrow">{t("dash.eyebrow")}</div>
-      <h1>{t("dash.title")}</h1>
-      <p className="muted">
-        {current
-          ? t("dash.learning", {
-              course: current.courseName,
-              name: current.name,
-              level: current.level,
-              lang: native.nativeName,
-            })
-          : t("dash.title")}
-      </p>
-
-      <div className="grid">
-        <div className="card">
-          <div className="stat">{streak}</div>
-          <div className="statlabel">{t("dash.streak")}</div>
+    <div className="dash-home">
+      <div className="dash-status" role="group" aria-label={t("dash.statusLabel")}>
+        <Link to="/courses" className="dash-pill dash-pill--course">
+          <CourseFlag code={current.courseCode} size={28} />
+          <span>{current.level}</span>
+        </Link>
+        <div className="dash-pill dash-pill--streak">
+          <span aria-hidden="true">🔥</span>
+          <span>{streak}</span>
         </div>
-        <div className="card">
-          <div className="stat">
-            {today}/{goal}
-          </div>
-          <div className="statlabel">{t("dash.today")}</div>
+        <div className="dash-pill dash-pill--due" title={t("dash.due")}>
+          <span className="dash-pill__label">{t("dash.due")}</span>
+          <strong>{stats.due}</strong>
         </div>
-        <div className="card">
-          <div className="stat">{stats.due}</div>
-          <div className="statlabel">{t("dash.due")}</div>
-        </div>
-        <div className="card">
-          <div className="stat">{stats.weak ?? 0}</div>
-          <div className="statlabel">{t("dash.weak")}</div>
+        <div className="dash-pill dash-pill--goal" title={t("dash.today")}>
+          <span className="dash-pill__label">{t("dash.today")}</span>
+          <strong>{today}/{goal}</strong>
         </div>
       </div>
 
-      <div className="grid2" style={{ marginTop: 18 }}>
-        <div className="card">
-          <h2>{streak ? t("dash.streakN", { n: streak }) : t("dash.startStreak")}</h2>
-          <div className="progress">
+      <section className="dash-unit" aria-labelledby="dash-unit-title">
+        <div className="dash-unit__glow" aria-hidden="true" />
+        <p className="dash-unit__kicker">
+          {t("dash.unitKicker", { level: stats.focus.level })}
+        </p>
+        <h1 id="dash-unit-title" className="dash-unit__title">{focusTopic}</h1>
+        <p className="dash-unit__meta">
+          {t("dash.learning", {
+            course: current.courseName,
+            name: current.name,
+            level: current.level,
+            lang: native.nativeName,
+          })}
+        </p>
+        <div className="dash-unit__progress">
+          <div className="progress" aria-hidden="true">
             <div style={{ width: `${goalPercent}%` }} />
           </div>
-          <p className="muted small">
+          <p className="dash-unit__progress-text">
             {today >= goal ? t("dash.goalDone") : t("dash.goalLeft", { n: Math.max(0, goal - today) })}
           </p>
         </div>
-        <div className="card">
-          <h2>{t("dash.quick")}</h2>
-          <p className="muted">{t("dash.quickHint")}</p>
-          <div className="form-actions">
-            <Link className="button primary" to="/practice">
-              {t("dash.start")}
-            </Link>
-            <Link className="button" to="/from-text">
-              {t("dash.fromText")}
-            </Link>
-            <Link className="button" to="/suggest">
-              {t("dash.suggest")}
-            </Link>
-            <Link className="button" to="/mistakes">
-              {t("dash.errors")}
-            </Link>
-          </div>
-        </div>
+        {levelRow?.hole ? (
+          <Link className="dash-unit__cta" to="/suggest">
+            {t("dash.unitFillGap")}
+          </Link>
+        ) : (
+          <Link className="dash-unit__cta" to="/practice?mode=gap">
+            {stats.due > 0 ? t("dash.start") : t("dash.pathPractice")}
+          </Link>
+        )}
+      </section>
+
+      <div className="dash-levels">
+        <h2 className="dash-section-title">{t("dash.levels")}</h2>
+        <p className="muted small dash-section-hint">{t("dash.progressHint")}</p>
+        <ul className="dash-level-rings">
+          {stats.levels.map((row) => {
+            const pct = row.total ? Math.round((row.mastered / row.total) * 100) : 0;
+            const focused = row.key === stats.focus.level;
+            return (
+              <li key={row.key} className="dash-level-item">
+                <Link
+                  to="/vocabulary"
+                  className={`dash-level-ring${row.hole ? " has-hole" : ""}${focused ? " is-focus" : ""}`}
+                  title={row.hole ? t("dash.hole") : undefined}
+                  aria-current={focused ? "true" : undefined}
+                >
+                  <span
+                    className="dash-level-ring__arc"
+                    style={{ "--pct": pct } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                  <span className="dash-level-ring__label">{row.key}</span>
+                </Link>
+                <span className={`dash-level-ring__caption${row.hole ? " is-hole" : ""}`}>
+                  {row.hole ? t("dash.hole") : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-    </>
+
+      <LearningPath nodes={pathNodes} mascotLine={mascot.line} mascotMood={mascot.mood} />
+
+      <aside className="dash-stats-strip" aria-label={t("dash.quick")}>
+        <div>
+          <span className="dash-stats-strip__n">{stats.mastered}</span>
+          <span className="muted small">{t("dash.statMastered")}</span>
+        </div>
+        <div>
+          <span className="dash-stats-strip__n">{stats.weak ?? 0}</span>
+          <span className="muted small">{t("dash.weak")}</span>
+        </div>
+        <div>
+          <span className="dash-stats-strip__n">{stats.masteryPercent}%</span>
+          <span className="muted small">{t("dash.statMastery")}</span>
+        </div>
+      </aside>
+    </div>
   );
 }

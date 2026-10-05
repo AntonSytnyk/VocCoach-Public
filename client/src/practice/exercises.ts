@@ -12,13 +12,31 @@ export type Exercise = {
   audio?: string;
 };
 
+export const PRIMARY_PRACTICE_MODE: PracticeMode = "gap";
+
+/** Shown below the main gap-fill entry on the practice picker. */
+export const SECONDARY_PRACTICE_MODES: PracticeMode[] = [
+  "flashcard",
+  "choice",
+  "translation",
+  "listen",
+  "mixed",
+];
+
 export const PRACTICE_MODES: { id: PracticeMode; title: string; blurb: string }[] = [
-  { id: "flashcard", title: "Flashcard", blurb: "See the word, recall the meaning, then reveal." },
-  { id: "choice", title: "Multiple choice", blurb: "Pick the word that matches the definition." },
-  { id: "translation", title: "Translation", blurb: "Read the translation and type the word." },
   { id: "gap", title: "Gap fill", blurb: "Restore the missing word in a natural sentence." },
-  { id: "listen", title: "Listening", blurb: "Hear the word or sentence, then type what you heard." },
-  { id: "mixed", title: "Mixed", blurb: "Rotate choice, translation, listening, gap fill and flashcards." },
+  ...SECONDARY_PRACTICE_MODES.map((id) => {
+    const meta: Record<PracticeMode, { title: string; blurb: string }> = {
+      gap: { title: "", blurb: "" },
+      flashcard: { title: "Flashcard", blurb: "See the word, recall the meaning, then reveal." },
+      choice: { title: "Multiple choice", blurb: "Pick the word that matches the definition." },
+      translation: { title: "Translation", blurb: "Read the translation and type the word." },
+      listen: { title: "Listening", blurb: "Hear the word or sentence, then type what you heard." },
+      mixed: { title: "Mixed", blurb: "Mostly gap fill, with other drills mixed in." },
+      weak: { title: "Weak words", blurb: "" },
+    };
+    return { id, ...meta[id] };
+  }),
 ];
 
 const FALLBACK_DISTRACTORS: Record<string, string[]> = {
@@ -58,7 +76,7 @@ const FALLBACK_DISTRACTORS: Record<string, string[]> = {
   ],
 };
 
-const MIX_ORDER: ExerciseType[] = ["choice", "translation", "listen", "gap", "flashcard"];
+const MIX_ORDER: ExerciseType[] = ["gap", "gap", "translation", "choice", "gap", "listen", "flashcard"];
 
 export function isPracticeMode(value: string | null): value is PracticeMode {
   return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak";

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useT } from "../i18n";
 import { PasswordField } from "../PasswordField";
+import { openWalkthrough } from "../walkthrough";
 
 export default function Account() {
   const { t } = useT();
@@ -134,6 +135,20 @@ export default function Account() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <h2>{t("walkthrough.replayTitle")}</h2>
+        <p className="muted">{t("walkthrough.replayHint")}</p>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button"
+            onClick={() => openWalkthrough()}
+          >
+            {t("walkthrough.replay")}
+          </button>
+        </div>
       </div>
 
       <div className="card" style={{ marginTop: 18 }}>
