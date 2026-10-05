@@ -5,7 +5,8 @@ import { useT } from "../i18n";
 import { nativeLangMeta } from "../languages";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
-import { CEFR_LEVELS, type AiStatus, type CefrLevel, type WordInput } from "../types";
+import TopicPick from "../components/TopicPick";
+import { CEFR_LEVELS, type AiStatus, type WordInput } from "../types";
 
 const empty: WordInput = {
   word: "",
@@ -215,21 +216,25 @@ export default function WordForm() {
           <div className="grid2">
             <div>
               <label>{t("word.level")}</label>
-              <select
-                value={form.level}
-                onChange={(e) => update("level", e.target.value as CefrLevel)}
-              >
+              <div className="level-pick">
                 {CEFR_LEVELS.map((item) => (
-                  <option key={item}>{item}</option>
+                  <button
+                    key={item}
+                    type="button"
+                    className={`course-pick-btn${form.level === item ? " selected" : ""}`}
+                    onClick={() => update("level", item)}
+                  >
+                    {item}
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
             <div>
               <label>{t("word.topic")}</label>
-              <input
+              <TopicPick
                 value={form.topic}
-                onChange={(e) => update("topic", e.target.value)}
-                placeholder="Work, Travel, Feelings..."
+                onChange={(next) => update("topic", next)}
+                allowCustom
               />
             </div>
           </div>

@@ -387,6 +387,59 @@ a.brand:focus-visible span {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.topic-pick {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.topic-pick__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (min-width: 720px) {
+  .topic-pick__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.topic-pick__btn {
+  min-width: 0;
+  min-height: 48px;
+  width: 100%;
+  padding: 12px 10px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 750;
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+.topic-pick__btn.selected {
+  border-color: var(--accent);
+  background: var(--accent2);
+  color: var(--accent);
+  box-shadow: 0 3px 0 var(--accent);
+}
+
+.topic-pick__btn:hover {
+  filter: none;
+  border-color: #95d5b2;
+}
+
+.topic-pick__custom {
+  width: 100%;
+  min-height: 48px;
+}
+
 .course-pick-btn {
   display: flex;
   align-items: center;

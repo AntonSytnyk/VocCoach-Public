@@ -8,10 +8,9 @@ import { LexBubble, readMascotOpen, writeMascotOpen } from "../lex";
 import { type MascotMood } from "../mascot";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
+import TopicPick from "../components/TopicPick";
 import { VOCAB_TOPICS } from "../topics";
 import { CEFR_LEVELS, type CefrLevel, type SuggestedWord, type SuggestResult } from "../types";
-
-const TOPICS = ["", ...VOCAB_TOPICS] as const;
 
 type RowStatus = "idle" | "adding" | "saved" | "error";
 
@@ -209,13 +208,7 @@ export default function Suggest() {
             ))}
           </div>
           <label>{t("suggest.topic")}</label>
-          <select value={topic} onChange={(event) => setTopic(event.target.value)}>
-            {TOPICS.map((item) => (
-              <option key={item || "any"} value={item}>
-                {item ? t(`suggest.topics.${item}`) : t("suggest.anyTopic")}
-              </option>
-            ))}
-          </select>
+          <TopicPick value={topic} onChange={setTopic} allowAny />
           {error ? <p className="error">{error}</p> : null}
           <div className="form-actions">
             <button className="primary" type="submit" disabled={busy}>
@@ -273,7 +266,7 @@ export default function Suggest() {
                     ) : null}
                     {row.topic ? (
                       <p className="muted small">
-                        {TOPICS.includes(row.topic as (typeof TOPICS)[number])
+                        {(VOCAB_TOPICS as readonly string[]).includes(row.topic)
                           ? t(`suggest.topics.${row.topic}`)
                           : row.topic}
                       </p>
