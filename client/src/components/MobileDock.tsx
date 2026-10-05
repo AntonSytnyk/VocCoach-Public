@@ -104,9 +104,9 @@ function DockIcon({ kind }: { kind: DockKind }) {
     case "settings":
       return (
         <svg {...common}>
-          <circle cx="13" cy="9" r="3.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <circle cx="13" cy="13" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
           <path
-            d="M6 22c0-4 3-6 7-6s7 2 7 6"
+            d="M13 5v2.2M13 18.8V21M5 13h2.2M18.8 13H21M7.3 7.3l1.6 1.6M17.1 17.1l1.6 1.6M7.3 18.7l1.6-1.6M17.1 8.9l1.6-1.6"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
@@ -179,7 +179,7 @@ export default function MobileDock() {
     { id: "suggest", to: "/suggest", kind: "suggest", labelKey: "dock.suggest" },
     { id: "mistakes", to: "/mistakes", kind: "mistakes", labelKey: "dock.mistakes" },
     { id: "profiles", to: "/profiles", kind: "profiles", labelKey: "dock.profiles" },
-    { id: "settings", to: "/settings", kind: "settings", labelKey: "dock.account" },
+    { id: "settings", to: "/settings", kind: "settings", labelKey: "dock.settings" },
   ];
   if (user?.isAdmin) {
     items.push({ id: "admin", to: "/admin", kind: "admin", labelKey: "dock.admin" });
