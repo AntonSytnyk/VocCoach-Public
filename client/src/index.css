@@ -3088,6 +3088,80 @@ mark.search-hit {
     text-align: center;
     justify-content: center;
   }
+
+  /* Keyboard / focus: free the screen so fields stay typable */
+  body:has(input:focus, textarea:focus, select:focus) .mobile-dock,
+  body:has(input:focus, textarea:focus, select:focus) .scroll-down-hint,
+  body:has(input:focus, textarea:focus, select:focus) .tour-float {
+    display: none !important;
+  }
+
+  body:has(input:focus, textarea:focus, select:focus) main.app-main,
+  body:has(input:focus, textarea:focus, select:focus) main {
+    padding-bottom: 24px;
+  }
+
+  .word-form:has(input:focus, textarea:focus) .word-form__actions,
+  form:has(input:focus, textarea:focus) .form-actions {
+    position: static;
+    margin: 16px 0 0;
+    padding: 12px 0 0;
+    background: none;
+  }
+
+  /* Landscape phone: little vertical room — slim chrome, no sticky bars */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .app-header {
+      position: static;
+    }
+
+    .mobile-dock,
+    .scroll-down-hint,
+    .tour-float {
+      display: none !important;
+    }
+
+    main.app-main,
+    main {
+      padding: 8px 4% 20px;
+    }
+
+    .word-form h1 {
+      font-size: 20px;
+      margin: 4px 0 6px;
+    }
+
+    .word-form .eyebrow {
+      display: none;
+    }
+
+    .word-form__card {
+      padding: 12px;
+    }
+
+    .word-form__actions,
+    .form-actions {
+      position: static;
+      margin: 12px 0 0;
+      padding: 0;
+      background: none;
+    }
+
+    .word-form input,
+    .word-form textarea {
+      min-height: 40px;
+    }
+
+    .word-form textarea {
+      min-height: 56px;
+    }
+
+    .word-form .level-pick .course-pick-btn,
+    .word-form .topic-pick__btn {
+      min-height: 40px;
+      padding: 8px 6px;
+    }
+  }
   .mascot-row {
     gap: 10px;
     margin-bottom: 12px;

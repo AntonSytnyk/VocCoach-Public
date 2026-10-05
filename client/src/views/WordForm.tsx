@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, type FocusEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
@@ -73,6 +73,13 @@ export default function WordForm() {
 
   function update<K extends keyof WordInput>(key: K, value: WordInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function scrollFieldIntoView(event: FocusEvent<HTMLElement>) {
+    const el = event.currentTarget;
+    window.setTimeout(() => {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 120);
   }
 
   async function addContext(force = true) {
@@ -153,6 +160,7 @@ export default function WordForm() {
             <input
               value={form.word}
               onChange={(e) => update("word", e.target.value)}
+              onFocus={scrollFieldIntoView}
               onBlur={(event) => {
                 const next = event.relatedTarget;
                 if (next instanceof HTMLElement && next.closest("button")) return;
@@ -189,6 +197,7 @@ export default function WordForm() {
           <input
             value={form.ipa}
             onChange={(e) => update("ipa", e.target.value)}
+            onFocus={scrollFieldIntoView}
             placeholder={current?.courseCode === "pl" ? "e.g. /zɾu.nɔˈva.ʐɔ.nɨ/" : "e.g. /səˈsteɪnəbl/"}
           />
 
@@ -196,6 +205,7 @@ export default function WordForm() {
           <input
             value={form.translation}
             onChange={(e) => update("translation", e.target.value)}
+            onFocus={scrollFieldIntoView}
             placeholder={`e.g. ${native.example}`}
           />
 
@@ -203,6 +213,7 @@ export default function WordForm() {
           <textarea
             value={form.definition}
             onChange={(e) => update("definition", e.target.value)}
+            onFocus={scrollFieldIntoView}
             rows={2}
             placeholder={t("word.definitionHint", { lang: courseLang })}
           />
@@ -211,6 +222,7 @@ export default function WordForm() {
           <textarea
             value={form.example}
             onChange={(e) => update("example", e.target.value)}
+            onFocus={scrollFieldIntoView}
             rows={2}
             placeholder={t("word.exampleHint", { lang: courseLang })}
           />
@@ -244,6 +256,7 @@ export default function WordForm() {
           <input
             value={form.source}
             onChange={(e) => update("source", e.target.value)}
+            onFocus={scrollFieldIntoView}
             placeholder="Article, course, conversation..."
           />
 
@@ -251,6 +264,7 @@ export default function WordForm() {
           <textarea
             value={form.notes}
             onChange={(e) => update("notes", e.target.value)}
+            onFocus={scrollFieldIntoView}
             rows={2}
             placeholder="Personal notes"
           />
