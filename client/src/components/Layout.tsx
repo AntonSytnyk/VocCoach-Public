@@ -6,6 +6,7 @@ import { CourseFlag } from "../flag";
 import { useT } from "../i18n";
 import { useProfile } from "../profile";
 import MobileDock from "./MobileDock";
+import ScrollDownHint from "./ScrollDownHint";
 import TourButton from "./TourButton";
 import Walkthrough from "./Walkthrough";
 
@@ -114,20 +115,26 @@ export default function Layout() {
           ) : null}
           <NavLink
             to="/profiles"
-            className={({ isActive }) => (isActive ? "button primary" : "button")}
+            className={({ isActive }) =>
+              isActive ? "button primary header-extra" : "button header-extra"
+            }
           >
             {t("nav.profiles")}
           </NavLink>
           <NavLink
             to="/settings"
-            className={({ isActive }) => (isActive ? "button primary" : "button")}
+            className={({ isActive }) =>
+              isActive ? "button primary header-extra" : "button header-extra"
+            }
           >
             {t("nav.settings")}
           </NavLink>
           {user?.isAdmin ? (
             <NavLink
               to="/admin"
-              className={({ isActive }) => (isActive ? "button primary" : "button")}
+              className={({ isActive }) =>
+                isActive ? "button primary header-extra" : "button header-extra"
+              }
             >
               {t("nav.admin")}
             </NavLink>
@@ -135,13 +142,15 @@ export default function Layout() {
           {user?.isTeacher ? (
             <NavLink
               to="/teacher"
-              className={({ isActive }) => (isActive ? "button primary" : "button")}
+              className={({ isActive }) =>
+                isActive ? "button primary header-extra" : "button header-extra"
+              }
             >
               {t("nav.teacher")}
             </NavLink>
           ) : null}
           {user ? (
-            <button type="button" onClick={() => void logout()}>
+            <button type="button" className="header-extra" onClick={() => void logout()}>
               {t("nav.logout")}
             </button>
           ) : null}
@@ -160,6 +169,7 @@ export default function Layout() {
         {ready && !error ? <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} /> : null}
       </main>
       <MobileDock />
+      <ScrollDownHint />
       {user ? <TourButton variant="float" /> : null}
       <Walkthrough />
     </>
