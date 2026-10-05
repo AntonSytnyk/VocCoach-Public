@@ -440,6 +440,25 @@ a.brand:focus-visible span {
   min-height: 48px;
 }
 
+.word-form__fieldset {
+  margin: 16px 0 4px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.word-form__fieldset legend {
+  display: block;
+  font-weight: 700;
+  font-size: 13px;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.word-form__links {
+  margin-bottom: 14px;
+}
+
 .course-pick-btn {
   display: flex;
   align-items: center;
@@ -888,6 +907,10 @@ label {
   grid-template-columns: 1fr auto auto;
   gap: 10px;
   align-items: stretch;
+}
+
+.word-ai-row__actions {
+  display: contents;
 }
 
 .word-ai-row button {
@@ -3000,7 +3023,71 @@ mark.search-hit {
 
   .grid { grid-template-columns: 1fr 1fr; }
   .grid2 { grid-template-columns: 1fr; }
-  .word-ai-row { grid-template-columns: 1fr; }
+  .word-ai-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .word-ai-row__actions {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .word-ai-row__actions .primary {
+    flex: 1;
+    min-height: 48px;
+  }
+  .word-ai-row__actions .speak-btn {
+    width: 48px;
+    height: 48px;
+    flex: none;
+  }
+  .word-form__card {
+    padding: 16px 14px;
+  }
+  .word-form .level-pick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .word-form .level-pick .course-pick-btn {
+    min-height: 44px;
+    padding: 10px 6px;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .word-form .topic-pick__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .word-form .topic-pick__btn {
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+  .word-form input,
+  .word-form textarea {
+    font-size: 16px;
+    min-height: 48px;
+  }
+  .word-form textarea {
+    min-height: 72px;
+  }
+  .word-form__actions {
+    position: sticky;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0));
+    z-index: 5;
+    margin: 16px -14px -4px;
+    padding: 12px 14px 8px;
+    background: linear-gradient(180deg, transparent, #fff 28%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .word-form__actions .primary,
+  .word-form__actions .button {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+  }
   .mascot-row {
     gap: 10px;
     margin-bottom: 12px;

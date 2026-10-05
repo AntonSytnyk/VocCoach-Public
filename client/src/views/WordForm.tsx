@@ -136,17 +136,17 @@ export default function WordForm() {
   }
 
   return (
-    <>
+    <div className="word-form">
       <div className="eyebrow">{isEdit ? t("word.editEyebrow") : t("word.addEyebrow")}</div>
       <h1>{isEdit ? t("word.editTitle") : t("word.addTitle")}</h1>
       {!isEdit ? (
-        <p className="muted">
+        <p className="muted word-form__links">
           <Link to="/from-text">{t("word.fromTextLink")}</Link>
           {" · "}
           <Link to="/suggest">{t("word.suggestLink")}</Link>
         </p>
       ) : null}
-      <div className="card">
+      <div className="card word-form__card">
         <form onSubmit={onSubmit}>
           <label>{t("word.word")}</label>
           <div className="word-ai-row">
@@ -167,15 +167,17 @@ export default function WordForm() {
               required
               placeholder={current?.courseCode === "pl" ? "e.g. zrównoważony" : "e.g. sustainable"}
             />
-            <button
-              type="button"
-              className="primary"
-              onClick={() => void addContext(true)}
-              disabled={enriching || !form.word.trim()}
-            >
-              {enriching ? t("word.adding") : t("word.addContext")}
-            </button>
-            <SpeakButton text={form.word} courseCode={current?.courseCode} />
+            <div className="word-ai-row__actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void addContext(true)}
+                disabled={enriching || !form.word.trim()}
+              >
+                {enriching ? t("word.adding") : t("word.addContext")}
+              </button>
+              <SpeakButton text={form.word} courseCode={current?.courseCode} />
+            </div>
           </div>
           <p className="muted small ai-hint">
             {aiNote ||
@@ -213,31 +215,30 @@ export default function WordForm() {
             placeholder={t("word.exampleHint", { lang: courseLang })}
           />
 
-          <div className="grid2">
-            <div>
-              <label>{t("word.level")}</label>
-              <div className="level-pick">
-                {CEFR_LEVELS.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className={`course-pick-btn${form.level === item ? " selected" : ""}`}
-                    onClick={() => update("level", item)}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
+          <fieldset className="word-form__fieldset">
+            <legend>{t("word.level")}</legend>
+            <div className="level-pick">
+              {CEFR_LEVELS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={`course-pick-btn${form.level === item ? " selected" : ""}`}
+                  onClick={() => update("level", item)}
+                >
+                  {item}
+                </button>
+              ))}
             </div>
-            <div>
-              <label>{t("word.topic")}</label>
-              <TopicPick
-                value={form.topic}
-                onChange={(next) => update("topic", next)}
-                allowCustom
-              />
-            </div>
-          </div>
+          </fieldset>
+
+          <fieldset className="word-form__fieldset">
+            <legend>{t("word.topic")}</legend>
+            <TopicPick
+              value={form.topic}
+              onChange={(next) => update("topic", next)}
+              allowCustom
+            />
+          </fieldset>
 
           <label>{t("word.source")}</label>
           <input
@@ -256,7 +257,7 @@ export default function WordForm() {
 
           {error ? <p className="error">{error}</p> : null}
 
-          <div className="form-actions">
+          <div className="form-actions word-form__actions">
             <button type="submit" className="primary">
               {t("word.save")}
             </button>
@@ -266,6 +267,6 @@ export default function WordForm() {
           </div>
         </form>
       </div>
-    </>
+    </div>
   );
 }
