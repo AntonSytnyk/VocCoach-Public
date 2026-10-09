@@ -4424,6 +4424,25 @@ mark,
     grid-template-columns: 250px minmax(0, 1fr) 360px;
   }
 
+  /* At 100% zoom the middle column fills the space between the sidebar and the day rail */
+  .app-shell main.app-main {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+    padding: 20px 24px 32px;
+  }
+
+  .app-shell main.app-main > .proto-page,
+  .app-shell main.app-main > .dash-home,
+  .app-shell main.app-main > .hub-page,
+  .app-shell .dash-home,
+  .app-shell .proto-page,
+  .app-shell .hub-page {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+  }
+
   .app-shell__col .app-header {
     display: none;
   }
