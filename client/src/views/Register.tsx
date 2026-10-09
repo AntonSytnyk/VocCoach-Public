@@ -85,7 +85,7 @@ export default function Register() {
           <PasswordField
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder="At least 8 characters"
+            placeholder={t("auth.passwordMin")}
             autoComplete="new-password"
             minLength={8}
             required
@@ -94,7 +94,7 @@ export default function Register() {
           <PasswordField
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
-            placeholder="Repeat password"
+            placeholder={t("auth.confirmPlaceholder")}
             autoComplete="new-password"
             minLength={8}
             required

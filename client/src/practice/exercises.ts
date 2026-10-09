@@ -1,7 +1,14 @@
-import type { Word } from "../types";
+import type { Rating, Word, WordSentenceContext } from "../types";
 
-export type ExerciseType = "flashcard" | "choice" | "translation" | "gap" | "listen";
-export type PracticeMode = ExerciseType | "mixed" | "weak";
+export type ExerciseType =
+  | "flashcard"
+  | "choice"
+  | "translation"
+  | "gap"
+  | "listen"
+  | "wordBank"
+  | "contextPick";
+export type PracticeMode = ExerciseType | "mixed" | "weak" | "lesson";
 
 export type Exercise = {
   word: Word;
@@ -10,9 +17,14 @@ export type Exercise = {
   promptLabel: string;
   choices?: string[];
   audio?: string;
+  contextId?: number;
+  targetForm?: string;
+  expectedAnswer?: string;
+  sentenceTranslation?: string;
+  formHint?: boolean;
 };
 
-export const PRIMARY_PRACTICE_MODE: PracticeMode = "gap";
+export const PRIMARY_PRACTICE_MODE: PracticeMode = "lesson";
 
 /** Shown below the main gap-fill entry on the practice picker. */
 export const SECONDARY_PRACTICE_MODES: PracticeMode[] = [
@@ -34,9 +46,16 @@ export const PRACTICE_MODES: { id: PracticeMode; title: string; blurb: string }[
       listen: { title: "Listening", blurb: "Hear the word or sentence, then type what you heard." },
       mixed: { title: "Mixed", blurb: "Mostly gap fill, with other drills mixed in." },
       weak: { title: "Weak words", blurb: "" },
+      lesson: {
+        title: "Today's lesson",
+        blurb: "Mixed steps with sentences from your contexts.",
+      },
+      wordBank: { title: "", blurb: "" },
+      contextPick: { title: "", blurb: "" },
     };
     return { id, ...meta[id] };
   }),
+  { id: "lesson", title: "Today's lesson", blurb: "Mixed steps with sentences from your contexts." },
 ];
 
 const FALLBACK_DISTRACTORS: Record<string, string[]> = {
@@ -77,34 +96,155 @@ const FALLBACK_DISTRACTORS: Record<string, string[]> = {
 };
 
 const MIX_ORDER: ExerciseType[] = ["gap", "gap", "translation", "choice", "gap", "listen", "flashcard"];
+const LESSON_ORDER: ExerciseType[] = [
+  "gap",
+  "gap",
+  "wordBank",
+  "translation",
+  "contextPick",
+  "listen",
+  "flashcard",
+];
+
+export function pickPracticeContext(contexts: WordSentenceContext[]) {
+  if (!contexts.length) return null;
+  const sorted = [...contexts].sort((a, b) => {
+    const aShown = a.lastShownAt ? Date.parse(a.lastShownAt) : 0;
+    const bShown = b.lastShownAt ? Date.parse(b.lastShownAt) : 0;
+    if (!a.lastShownAt && !b.lastShownAt) return a.id - b.id;
+    if (!a.lastShownAt) return -1;
+    if (!b.lastShownAt) return 1;
+    return aShown - bShown;
+  });
+  return sorted[0];
+}
+
+export function practiceContext(word: Word) {
+  const fromList = pickPracticeContext(word.contexts ?? []);
+  if (fromList?.sentence.trim()) return fromList;
+  const example = word.example.trim();
+  if (!example) return null;
+  return {
+    id: 0,
+    sentence: example,
+    targetForm: word.word,
+    translation: word.translation,
+    source: "user" as const,
+    lastShownAt: null,
+    recalledAt: null,
+  };
+}
+
+export function expectedExerciseAnswer(exercise: Exercise) {
+  return exercise.expectedAnswer || exercise.targetForm || exercise.word.word;
+}
 
 export function isPracticeMode(value: string | null): value is PracticeMode {
-  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak";
+  return PRACTICE_MODES.some((mode) => mode.id === value) || value === "weak" || value === "lesson";
 }
+
+export type AnswerMatch = "exact" | "typo" | "no";
 
 export function answersMatch(input: string, expected: string) {
+  return classifyAnswer(input, expected) !== "no";
+}
+
+export function classifyAnswer(input: string, expected: string): AnswerMatch {
   const actual = normalize(input);
   const gold = normalize(expected);
-  if (!actual || !gold) return false;
-  if (actual === gold) return true;
-  return actual === gold.replace(/^(a|an|the)\s+/, "");
+  if (!actual || !gold) return "no";
+  if (actual === gold) return "exact";
+  const bare = gold.replace(/^(a|an|the)\s+/, "");
+  if (actual === bare) return "exact";
+  if (isNearTypo(actual, gold) || (bare !== gold && isNearTypo(actual, bare))) return "typo";
+  return "no";
 }
 
-/** First letters of a course word. Short words keep at least one letter hidden. */
-export function wordHintPrefix(word: string) {
+/** Progressive hint: `level` letters revealed, at least one letter stays hidden. */
+export function wordHintPrefix(word: string, level = 1) {
   const letters = [...word.trim()];
-  if (letters.length < 2) return "";
-  return letters.slice(0, Math.min(3, letters.length - 1)).join("");
+  if (letters.length < 2 || level <= 0) return "";
+  const maxReveal = letters.length - 1;
+  return letters.slice(0, Math.min(level, maxReveal)).join("");
 }
 
-export function formatWordHint(word: string) {
-  const prefix = wordHintPrefix(word);
+export function formatWordHint(word: string, level = 1) {
+  const prefix = wordHintPrefix(word, level);
   return prefix ? `${prefix}…` : "";
+}
+
+export function autoRatingForCheckedAnswer(
+  match: AnswerMatch,
+  hintLevel: number,
+  gaveUp: boolean,
+): Rating {
+  if (gaveUp || match === "no") return "Again";
+  if (match === "typo" || hintLevel > 0) return "Hard";
+  return "Good";
+}
+
+export function xpForRating(rating: Rating) {
+  switch (rating) {
+    case "Easy":
+      return 12;
+    case "Good":
+      return 10;
+    case "Hard":
+      return 7;
+    default:
+      return 0;
+  }
+}
+
+function isNearTypo(actual: string, expected: string) {
+  const letters = [...expected.replace(/\s+/g, "")];
+  if (letters.length < 5) return false;
+  if (actual === expected) return false;
+  return editDistanceAtMostOne(actual, expected) || hasAdjacentTransposition(actual, expected);
+}
+
+function hasAdjacentTransposition(a: string, b: string) {
+  if (a.length !== b.length || a.length < 2) return false;
+  for (let i = 0; i < a.length - 1; i += 1) {
+    const swapped = a.slice(0, i) + a[i + 1] + a[i] + a.slice(i + 2);
+    if (swapped === b) return true;
+  }
+  return false;
+}
+
+function editDistanceAtMostOne(a: string, b: string) {
+  if (a === b) return true;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  if (la > lb) return editDistanceAtMostOne(b, a);
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    edits += 1;
+    if (edits > 1) return false;
+    if (la === lb) {
+      i += 1;
+      j += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return edits + (lb - j) + (la - i) <= 1;
 }
 
 export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): Exercise[] {
   return due
     .map((word, index) => {
+      if (mode === "lesson") {
+        return firstAvailable(word, library, rotate(LESSON_ORDER, index));
+      }
       if (mode === "mixed" || mode === "weak") {
         return firstAvailable(word, library, rotate(MIX_ORDER, index));
       }
@@ -162,33 +302,96 @@ function buildExercise(type: ExerciseType, word: Word, library: Word[]): Exercis
   }
 
   if (type === "listen") {
+    const ctx = practiceContext(word);
     const lemma = word.word.trim();
     if (!lemma) return null;
-    const sentence = word.example.trim();
-    const inSentence = Boolean(sentence && blankExample(sentence, lemma));
+    const sentence = ctx?.sentence.trim() ?? "";
+    const target = ctx?.targetForm || lemma;
+    const inSentence = Boolean(sentence && blankExample(sentence, target));
     return {
       word,
       type,
-      prompt: inSentence ? blankExample(sentence, lemma) || "" : "",
+      prompt: inSentence ? blankExample(sentence, target) || "" : "",
       promptLabel: inSentence ? "practice.listenSentence" : "practice.listenWord",
       audio: inSentence ? sentence : lemma,
+      contextId: ctx?.id || undefined,
+      targetForm: target,
+      expectedAnswer: target,
+      sentenceTranslation: ctx?.translation,
+      formHint: normalize(target) !== normalize(lemma),
     };
   }
 
-  const prompt = blankExample(word.example, word.word);
-  if (!prompt) return null;
-  return {
-    word,
-    type,
-    prompt,
-    promptLabel: "practice.gapPrompt",
-  };
+  if (type === "wordBank") {
+    const ctx = practiceContext(word);
+    if (!ctx) return null;
+    const target = ctx.targetForm || word.word;
+    const prompt = blankExample(ctx.sentence, target);
+    if (!prompt) return null;
+    return {
+      word,
+      type,
+      prompt,
+      promptLabel: "practice.gapPrompt",
+      choices: shuffle([target, ...distractors(word, library)]),
+      contextId: ctx.id || undefined,
+      targetForm: target,
+      expectedAnswer: target,
+      sentenceTranslation: ctx.translation,
+      formHint: normalize(target) !== normalize(word.word),
+    };
+  }
+
+  if (type === "contextPick") {
+    const contexts = (word.contexts ?? []).filter((item) => item.sentence.trim());
+    const correct = pickPracticeContext(contexts);
+    if (!correct) return null;
+    const pool = library
+      .flatMap((item) => item.contexts ?? [])
+      .filter((item) => item.id !== correct.id && item.sentence.trim())
+      .map((item) => item.sentence);
+    const unique = uniqueKeepOrder(pool).filter((sentence) => sentence !== correct.sentence);
+    if (unique.length < 2) return null;
+    const wrong = shuffle(unique).slice(0, 2);
+    return {
+      word,
+      type,
+      prompt: word.word,
+      promptLabel: "practice.contextPickPrompt",
+      choices: shuffle([correct.sentence, ...wrong]),
+      contextId: correct.id,
+      expectedAnswer: correct.sentence,
+      sentenceTranslation: correct.translation,
+    };
+  }
+
+  if (type === "gap") {
+    const ctx = practiceContext(word);
+    if (!ctx) return null;
+    const target = ctx.targetForm || word.word;
+    const prompt = blankExample(ctx.sentence, target);
+    if (!prompt) return null;
+    return {
+      word,
+      type,
+      prompt,
+      promptLabel: "practice.gapPrompt",
+      contextId: ctx.id || undefined,
+      targetForm: target,
+      expectedAnswer: target,
+      sentenceTranslation: ctx.translation,
+      formHint: normalize(target) !== normalize(word.word),
+    };
+  }
+
+  return null;
 }
 
-export function blankExample(example: string, word: string) {
+export function blankExample(example: string, targetForm: string) {
   const source = example.trim();
-  if (!source || !word.trim()) return null;
-  const escaped = word.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const target = targetForm.trim();
+  if (!source || !target) return null;
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   if (!pattern.test(source)) return null;
   return source.replace(pattern, "_____");

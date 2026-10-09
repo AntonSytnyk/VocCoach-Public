@@ -17,6 +17,9 @@ import Suggest from "./views/Suggest";
 import Share from "./views/Share";
 import Vocabulary from "./views/Vocabulary";
 import WordForm from "./views/WordForm";
+import AddHub from "./views/AddHub";
+import Progress from "./views/Progress";
+import ProfileHub from "./views/ProfileHub";
 
 function RequireAuth() {
   const { user, ready } = useAuth();
@@ -41,7 +44,10 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/courses" element={<Courses />} />
           <Route path="/vocabulary" element={<Vocabulary />} />
-          <Route path="/words/new" element={<WordForm />} />
+          <Route path="/add" element={<AddHub />} />
+          <Route path="/progress" element={<Progress />} />
+          <Route path="/profile" element={<ProfileHub />} />
+          <Route path="/words/new" element={<Navigate to="/add?tab=word" replace />} />
           <Route path="/words/:id" element={<WordForm />} />
           <Route path="/from-text" element={<FromText />} />
           <Route path="/suggest" element={<Suggest />} />

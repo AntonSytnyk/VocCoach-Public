@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   answersMatch,
+  autoRatingForCheckedAnswer,
   blankExample,
   buildSession,
+  classifyAnswer,
   formatWordHint,
   isPracticeMode,
   wordHintPrefix,
@@ -30,20 +32,22 @@ function word(partial: Partial<Word> & Pick<Word, "word">): Word {
 }
 
 describe("wordHintPrefix", () => {
-  it("gives the first three letters and hides the rest", () => {
-    expect(wordHintPrefix("przytłoczony")).toBe("prz");
-    expect(formatWordHint("przytłoczony")).toBe("prz…");
+  it("reveals one more letter per level", () => {
+    expect(wordHintPrefix("przytłoczony", 1)).toBe("p");
+    expect(wordHintPrefix("przytłoczony", 3)).toBe("prz");
+    expect(formatWordHint("przytłoczony", 3)).toBe("prz…");
   });
 
   it("keeps at least one letter hidden on short words", () => {
-    expect(wordHintPrefix("ab")).toBe("a");
-    expect(wordHintPrefix("cat")).toBe("ca");
-    expect(wordHintPrefix("a")).toBe("");
-    expect(formatWordHint("a")).toBe("");
+    expect(wordHintPrefix("ab", 1)).toBe("a");
+    expect(wordHintPrefix("cat", 1)).toBe("c");
+    expect(wordHintPrefix("cat", 2)).toBe("ca");
+    expect(wordHintPrefix("a", 1)).toBe("");
+    expect(formatWordHint("a", 1)).toBe("");
   });
 
   it("counts unicode letters, not bytes", () => {
-    expect(wordHintPrefix("żółć")).toBe("żół");
+    expect(wordHintPrefix("żółć", 2)).toBe("żó");
   });
 });
 
@@ -55,6 +59,11 @@ describe("answersMatch", () => {
     expect(answersMatch("wrong", "overwhelmed")).toBe(false);
     expect(answersMatch("", "word")).toBe(false);
   });
+
+  it("accepts a single-letter typo on longer words", () => {
+    expect(classifyAnswer("reliabel", "reliable")).toBe("typo");
+    expect(autoRatingForCheckedAnswer("typo", 0, false)).toBe("Hard");
+  });
 });
 
 describe("blankExample", () => {
@@ -62,6 +71,10 @@ describe("blankExample", () => {
     expect(blankExample("Czułem się całkowicie przytłoczony ilością pracy.", "przytłoczony")).toBe(
       "Czułem się całkowicie _____ ilością pracy.",
     );
+  });
+
+  it("blanks inflected target forms", () => {
+    expect(blankExample("They decided to leave early.", "decided")).toBe("They _____ to leave early.");
   });
 
   it("does not blank a prefix inside another word", () => {
@@ -76,8 +89,9 @@ describe("blankExample", () => {
 describe("isPracticeMode", () => {
   it("accepts current modes and rejects the removed lesson mode", () => {
     expect(isPracticeMode("gap")).toBe(true);
+    expect(isPracticeMode("lesson")).toBe(true);
     expect(isPracticeMode("weak")).toBe(true);
-    expect(isPracticeMode("lesson")).toBe(false);
+    expect(isPracticeMode("removed-mode")).toBe(false);
     expect(isPracticeMode(null)).toBe(false);
   });
 });

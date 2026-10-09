@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { BOOTSTRAP_ADMIN_EMAILS, normalizeRoleEmail } from "./roles.js";
 import { COURSES, insertStarterVocab, parseCourseCode, repairPolishDefinitions } from "./vocab.js";
+import { migrateLegacyExamples } from "./wordContexts.js";
 
 type QueryResult<T> = { rows: T[] };
 
@@ -25,14 +26,24 @@ function removeStalePgliteLock(dataDir: string) {
   }
 }
 
-function quarantinePgliteData(dataDir: string) {
-  if (!fs.existsSync(dataDir)) return;
+/** Move broken PGlite data aside; on Windows rename may fail if files are still locked. */
+function quarantinePgliteData(dataDir: string): string {
+  if (!fs.existsSync(dataDir)) return dataDir;
   const entries = fs.readdirSync(dataDir);
-  if (entries.length === 0) return;
+  if (entries.length === 0) return dataDir;
   const backup = `${dataDir}.corrupt-${Date.now()}`;
-  fs.renameSync(dataDir, backup);
-  fs.mkdirSync(dataDir, { recursive: true });
-  console.warn(`PGlite data quarantined to ${backup}`);
+  try {
+    fs.renameSync(dataDir, backup);
+    fs.mkdirSync(dataDir, { recursive: true });
+    console.warn(`PGlite data quarantined to ${backup}`);
+    return dataDir;
+  } catch (error) {
+    const alternate = path.join(path.dirname(dataDir), `vocabulary-${Date.now()}`);
+    fs.mkdirSync(alternate, { recursive: true });
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`Could not quarantine ${dataDir} (${message}); using ${alternate}`);
+    return alternate;
+  }
 }
 
 async function openPglite(dataDir: string) {
@@ -184,6 +195,23 @@ async function migrate(query: QueryFn) {
   `);
   await query("CREATE UNIQUE INDEX IF NOT EXISTS shares_profile_course_idx ON shares (profile_id, course_code)");
   await query(`
+    CREATE TABLE IF NOT EXISTS word_contexts (
+      id SERIAL PRIMARY KEY,
+      word_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+      sentence TEXT NOT NULL DEFAULT '',
+      target_form TEXT NOT NULL DEFAULT '',
+      translation TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'user',
+      last_shown_at TIMESTAMPTZ,
+      recalled_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await query(
+    "CREATE INDEX IF NOT EXISTS word_contexts_word_id_idx ON word_contexts (word_id)",
+  );
+
+  await query(`
     CREATE TABLE IF NOT EXISTS mistakes (
       id SERIAL PRIMARY KEY,
       profile_id INTEGER NOT NULL,
@@ -244,6 +272,7 @@ async function migrate(query: QueryFn) {
   }
 
   await repairPolishDefinitions(query);
+  await migrateLegacyExamples(query);
 }
 
 export async function initDb() {
@@ -264,7 +293,7 @@ export async function initDb() {
     return { engine: "pglite" as const };
   }
 
-  const dataDir = path.join(__dirname, "..", "data", "vocabulary");
+  let dataDir = path.join(__dirname, "..", "data", "vocabulary");
   fs.mkdirSync(dataDir, { recursive: true });
 
   let lastError: unknown;
@@ -276,7 +305,7 @@ export async function initDb() {
       lastError = error;
       pgliteDb = null;
       if (attempt === 0) {
-        quarantinePgliteData(dataDir);
+        dataDir = quarantinePgliteData(dataDir);
         fs.mkdirSync(dataDir, { recursive: true });
         continue;
       }

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VocabCoach</string>
+
+    <string name="nav_learn">Учить</string>
+    <string name="nav_words">Слова</string>
+    <string name="nav_add">Добавить</string>
+    <string name="nav_progress">Прогресс</string>
+    <string name="nav_profile">Профиль</string>
+
+    <string name="today">Сегодня</string>
+    <string name="today_headline">Ещё %1$d XP — это один урок</string>
+    <string name="today_streak_hint">Пройди урок — и серия станет %1$d</string>
+    <string name="lesson_cta">Урок %1$d · ~4 мин</string>
+    <string name="xp_label">%1$d / %2$d XP</string>
+
+    <string name="weak_banner">%1$d слова путаются — закрепи за 2 минуты</string>
+
+    <string name="unit_done_title">Раздел 1 · Знакомство и быт</string>
+    <string name="unit_done_meta">Пройден · 10 слов освоено</string>
+    <string name="unit_kicker">Раздел 2 · B1</string>
+    <string name="unit_title">Работа и офис</string>
+    <string name="unit_meta">12 слов · 32 контекста</string>
+    <string name="unit_words">Слова</string>
+    <string name="unit_locked_title">Раздел 3 · Путешествия</string>
+    <string name="unit_locked_hint">Откроется после проверки раздела 2</string>
+
+    <string name="path_start">Начать</string>
+    <string name="path_continue">Продолжить</string>
+    <string name="path_lesson">Урок %1$d</string>
+    <string name="path_review">Повторение</string>
+    <string name="path_story">Мини-история</string>
+    <string name="path_check">Проверка раздела</string>
+
+    <string name="level_b1">B1</string>
+    <string name="streak_n">%1$d</string>
+    <string name="course_en">Английский · B1</string>
+
+    <string name="rail_goal">Цель дня</string>
+    <string name="rail_goal_left">Ещё %1$d XP — примерно один урок</string>
+    <string name="rail_streak">Серия: %1$d дней</string>
+    <string name="rail_freeze">1 заморозка в запасе — один пропуск не сбросит серию</string>
+    <string name="rail_weak">Слова путаются</string>
+    <string name="rail_weak_cta">Закрепить · 2 мин</string>
+    <string name="rail_add_title">Пополни словарь</string>
+    <string name="rail_add_hint">Добавь слово вместе с предложением</string>
+    <string name="rail_add_btn">+ Добавить слово</string>
+
+    <string name="words_title">Мои слова</string>
+    <string name="words_add">Добавить</string>
+    <string name="words_contexts">%1$d из %2$d контекстов освоено</string>
+    <string name="words_search">Найти слово или перевод</string>
+    <string name="words_legend">Слово освоено, когда ты вспомнил его без подсказки в 3 разных предложениях.</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_weak">Путаются</string>
+    <string name="filter_learning">Учу</string>
+    <string name="filter_familiar">Знакомые</string>
+    <string name="filter_new">Новые</string>
+    <string name="filter_mastered">Освоено</string>
+
+    <string name="add_title">Добавить слова</string>
+    <string name="add_tab_word">Слово</string>
+    <string name="add_tab_text">Из текста</string>
+    <string name="add_tab_decks">Подборки</string>
+    <string name="add_field_word">Слово или фраза</string>
+    <string name="add_placeholder">например, commute</string>
+    <string name="add_find">Найти контексты</string>
+    <string name="add_hint">Перевод, произношение и 3–4 живых предложения подберём сами.</string>
+
+    <string name="progress_title">Прогресс</string>
+    <string name="progress_streak">дней подряд</string>
+    <string name="progress_week_xp">XP за 7 дней</string>
+    <string name="progress_contexts">контекстов освоено</string>
+    <string name="progress_accuracy">точность за неделю</string>
+    <string name="progress_chart">Опыт за неделю</string>
+    <string name="progress_level">Уровень</string>
+    <string name="progress_badges">Достижения</string>
+
+    <string name="profile_title">Профиль</string>
+    <string name="profile_since">Учит английский с марта 2026</string>
+    <string name="profile_profiles">Профили в аккаунте</string>
+    <string name="profile_courses">Курсы</string>
+    <string name="profile_goal">Цель на день</string>
+    <string name="goal_easy">Лёгкая · 20 XP</string>
+    <string name="goal_normal">Обычная · 50 XP</string>
+    <string name="goal_serious">Серьёзная · 100 XP</string>
+    <string name="profile_logout">Выйти</string>
+</resources>

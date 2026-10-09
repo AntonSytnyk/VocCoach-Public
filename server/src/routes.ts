@@ -17,6 +17,16 @@ import { RATINGS, scheduleReview } from "./srs.js";
 import { trackProductEventSafe } from "./analytics.js";
 import { recordPractice } from "./streak.js";
 import { CEFR_LEVELS, type CefrLevel, type Rating, type Word, type WordInput, type WordStatus } from "./types.js";
+import {
+  attachContexts,
+  attachContextsToWords,
+  ensureDefaultContext,
+  loadContextsByWordIds,
+  mapWordRow,
+  markContextRecalled,
+  markContextShown,
+  replaceWordContexts,
+} from "./wordContexts.js";
 
 function wrap(handler: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -49,24 +59,27 @@ function toIso(value: string | Date) {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-function mapWord(row: WordRow): Word {
-  return {
-    id: row.id,
-    word: row.word,
-    translation: row.translation,
-    definition: row.definition,
-    example: row.example,
-    level: row.level,
-    topic: row.topic,
-    source: row.source,
-    notes: row.notes,
-    status: row.status,
-    courseCode: row.course_code || "en",
-    ipa: row.ipa || "",
-    dueAt: toIso(row.due_at),
-    createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
-  };
+async function mapWord(row: WordRow): Promise<Word> {
+  const byWord = await loadContextsByWordIds(query, [row.id]);
+  return attachContexts(mapWordRow(row), byWord.get(row.id) ?? []);
+}
+
+async function finalizeWord(row: WordRow, body: WordInput) {
+  const wordId = row.id;
+  const lemma = text(row.word);
+  if (Array.isArray(body.contexts) && body.contexts.length > 0) {
+    await replaceWordContexts(query, wordId, lemma, body.contexts);
+  } else {
+    await ensureDefaultContext(
+      query,
+      wordId,
+      lemma,
+      text(body.example ?? row.example),
+      text(body.translation ?? row.translation),
+      text(body.source ?? row.source) || "user",
+    );
+  }
+  return mapWord(row);
 }
 
 function text(value: unknown) {
@@ -113,7 +126,7 @@ wordsRouter.get("/", wrap(async (req, res) => {
     "SELECT * FROM words WHERE profile_id = $1 AND course_code = $2 ORDER BY created_at DESC, id DESC",
     [scope.profileId, scope.courseCode],
   );
-  res.json(result.rows.map(mapWord));
+  res.json(await attachContextsToWords(query, result.rows.map(mapWordRow)));
 }));
 
 wordsRouter.get("/stats", wrap(async (req, res) => {
@@ -222,7 +235,8 @@ wordsRouter.get("/mistakes", wrap(async (req, res) => {
 wordsRouter.get("/weak", wrap(async (req, res) => {
   const scope = await requireScope(req, res);
   if (!scope) return;
-  res.json(await listWeakWords(scope));
+  const weak = await listWeakWords(scope);
+  res.json(await attachContextsToWords(query, weak));
 }));
 
 wordsRouter.post("/extract", wrap(async (req, res) => {
@@ -317,14 +331,14 @@ wordsRouter.get("/due", wrap(async (req, res) => {
     [scope.profileId, scope.courseCode],
   );
   if (due.rows.length) {
-    res.json(due.rows.map(mapWord));
+    res.json(await attachContextsToWords(query, due.rows.map(mapWordRow)));
     return;
   }
   const all = await query<WordRow>(
     "SELECT * FROM words WHERE profile_id = $1 AND course_code = $2 ORDER BY id ASC",
     [scope.profileId, scope.courseCode],
   );
-  res.json(all.rows.map(mapWord));
+  res.json(await attachContextsToWords(query, all.rows.map(mapWordRow)));
 }));
 
 wordsRouter.get("/:id", wrap(async (req, res) => {
@@ -340,7 +354,7 @@ wordsRouter.get("/:id", wrap(async (req, res) => {
     res.status(404).json({ error: "Word not found" });
     return;
   }
-  res.json(mapWord(word));
+  res.json(await mapWord(word));
 }));
 
 wordsRouter.post("/import", wrap(async (req, res) => {
@@ -388,7 +402,16 @@ wordsRouter.post("/import", wrap(async (req, res) => {
         scope.courseCode,
       ],
     );
-    created.push(mapWord(result.rows[0]));
+    const row = result.rows[0];
+    await ensureDefaultContext(
+      query,
+      row.id,
+      word,
+      text(item.example),
+      text(item.translation),
+      text(item.source) || "Excel",
+    );
+    created.push(await mapWord(row));
   }
 
   if (created.length > 0) {
@@ -437,7 +460,7 @@ wordsRouter.post("/", wrap(async (req, res) => {
     profileId: scope.profileId,
     name: "word_added",
   });
-  res.status(201).json(mapWord(result.rows[0]));
+  res.status(201).json(await finalizeWord(result.rows[0], body));
 }));
 
 wordsRouter.patch("/:id", wrap(async (req, res) => {
@@ -496,7 +519,15 @@ wordsRouter.patch("/:id", wrap(async (req, res) => {
       scope.courseCode,
     ],
   );
-  res.json(mapWord(result.rows[0]));
+  const saved = result.rows[0];
+  if (body.contexts !== undefined) {
+    res.json(await finalizeWord(saved, { ...body, word }));
+    return;
+  }
+  if (body.example !== undefined && text(body.example)) {
+    await ensureDefaultContext(query, saved.id, word, text(body.example), saved.translation, saved.source || "user");
+  }
+  res.json(await mapWord(saved));
 }));
 
 wordsRouter.post("/:id/review", wrap(async (req, res) => {
@@ -533,7 +564,17 @@ wordsRouter.post("/:id/review", wrap(async (req, res) => {
     prompt: req.body?.prompt,
   });
   await recordPractice(scope.profileId);
-  res.json(mapWord(result.rows[0]));
+
+  const contextId = Number(req.body?.contextId);
+  if (Number.isInteger(contextId) && contextId > 0) {
+    await markContextShown(query, contextId, existing.rows[0].id);
+    const recalled =
+      rating !== "Again" &&
+      (req.body?.correct === true || (req.body?.correct === undefined && rating !== "Again"));
+    await markContextRecalled(query, contextId, existing.rows[0].id, recalled);
+  }
+
+  res.json(await mapWord(result.rows[0]));
 }));
 
 wordsRouter.delete("/:id/mistakes", wrap(async (req, res) => {

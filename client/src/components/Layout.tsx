@@ -5,174 +5,110 @@ import { Avatar } from "../avatar";
 import { CourseFlag } from "../flag";
 import { useT } from "../i18n";
 import { useProfile } from "../profile";
+import DayRail from "./DayRail";
+import DesktopSidebar from "./DesktopSidebar";
 import MobileDock from "./MobileDock";
 import ScrollDownHint from "./ScrollDownHint";
 import TourButton from "./TourButton";
 import Walkthrough from "./Walkthrough";
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { t } = useT();
   const { profiles, current, ready, error, select, refresh } = useProfile();
 
   const links = [
-    { to: "/", label: t("nav.dashboard") },
+    { to: "/", label: t("nav.learn"), end: true },
     { to: "/vocabulary", label: t("nav.vocab") },
-    { to: "/words/new", label: t("nav.add") },
-    { to: "/from-text", label: t("nav.fromText") },
-    { to: "/suggest", label: t("nav.suggest") },
-    { to: "/practice", label: t("nav.practice") },
-    { to: "/mistakes", label: t("nav.mistakes") },
+    { to: "/add", label: t("nav.addHub") },
+    { to: "/progress", label: t("nav.progress") },
+    { to: "/profile", label: t("nav.profile") },
   ];
 
   return (
-    <>
-      <header className="app-header">
-        <div className="app-header__top">
-          <Link to="/" className="brand" aria-label={t("nav.dashboard")}>
-            Vocabulary <span>Coach</span>
-          </Link>
-          <div className="header-tools header-tools--mobile">
-            {current ? (
+    <div className="app-shell">
+      <DesktopSidebar />
+      <div className="app-shell__col">
+        <header className="app-header app-topbar">
+          <div className="app-header__top">
+            <Link to="/" className="brand brand--mobile" aria-label={t("nav.dashboard")}>
+              Vocabulary <span>Coach</span>
+            </Link>
+            <div className="topbar-stats">
+              {current ? (
+                <NavLink to="/courses" className="topbar-pill">
+                  <CourseFlag code={current.courseCode} size={26} />
+                  <span>{current.level}</span>
+                </NavLink>
+              ) : null}
+              {current ? (
+                <NavLink to="/progress" className="topbar-pill topbar-pill--fire">
+                  <span aria-hidden="true">🔥</span>
+                  <span>{current.streak}</span>
+                </NavLink>
+              ) : null}
+              {current ? (
+                <NavLink to="/progress" className="topbar-pill topbar-pill--xp">
+                  <span aria-hidden="true">⚡</span>
+                  <span>
+                    {current.practiceToday}/{current.dailyGoal}
+                  </span>
+                </NavLink>
+              ) : null}
+            </div>
+            <div className="header-tools header-tools--mobile">
+              {current ? (
+                <label className="profile-switch">
+                  <Avatar profile={current} />
+                  <select
+                    value={current.id}
+                    onChange={(event) => select(Number(event.target.value))}
+                    aria-label={t("nav.switchProfile")}
+                  >
+                    {profiles.map((profile) => (
+                      <option key={profile.id} value={profile.id}>
+                        {profile.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+          </div>
+          <ScrollNav>
+            {links.map((link) => (
               <NavLink
-                to="/"
-                className="streak-chip"
-                title={`${current.streak}-day streak · ${current.practiceToday}/${current.dailyGoal} today`}
+                key={link.to}
+                to={link.to}
+                end={link.end ?? link.to === "/"}
+                className={({ isActive }) => (isActive ? "active" : undefined)}
               >
-                <span aria-hidden="true">🔥</span>
-                <span>{current.streak}</span>
+                {link.label}
               </NavLink>
-            ) : null}
-            {current ? (
-              <NavLink to="/courses" className="course-chip" title={t("nav.changeCourse")}>
-                <CourseFlag code={current.courseCode} size={28} />
-                <span className="course-chip__name">{current.courseName || "English"}</span>
-              </NavLink>
-            ) : null}
-            {current ? (
-              <label className="profile-switch">
-                <Avatar profile={current} />
-                <select
-                  value={current.id}
-                  onChange={(event) => select(Number(event.target.value))}
-                  aria-label={t("nav.switchProfile")}
-                >
-                  {profiles.map((profile) => (
-                    <option key={profile.id} value={profile.id}>
-                      {profile.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-          </div>
-        </div>
-        <ScrollNav>
-          {links.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.to === "/"}
-              className={({ isActive }) => (isActive ? "active" : undefined)}
-            >
-              {link.label}
-            </NavLink>
-          ))}
-        </ScrollNav>
-        <div className="header-tools header-tools--desktop">
-          {user ? <TourButton /> : null}
-          {current ? (
-            <NavLink
-              to="/"
-              className="streak-chip"
-              title={`${current.streak}-day streak · ${current.practiceToday}/${current.dailyGoal} today`}
-            >
-              <span aria-hidden="true">🔥</span>
-              <span>{current.streak}</span>
-            </NavLink>
+            ))}
+          </ScrollNav>
+        </header>
+        <main className="app-main app-main--fill">
+          {!ready ? <p className="muted">{t("common.loading")}</p> : null}
+          {error ? (
+            <div className="card empty">
+              <p>{error === "NETWORK" ? t("common.loadError") : error}</p>
+              <button className="primary" type="button" onClick={() => void refresh()}>
+                {t("common.retry")}
+              </button>
+            </div>
           ) : null}
-          {current ? (
-            <NavLink to="/courses" className="course-chip" title={t("nav.changeCourse")}>
-              <CourseFlag code={current.courseCode} size={32} />
-              <span>{current.courseName || "English"}</span>
-            </NavLink>
+          {ready && !error ? (
+            <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} />
           ) : null}
-          {current ? (
-            <label className="profile-switch">
-              <Avatar profile={current} />
-              <select
-                value={current.id}
-                onChange={(event) => select(Number(event.target.value))}
-                aria-label={t("nav.switchProfile")}
-              >
-                {profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <NavLink
-            to="/profiles"
-            className={({ isActive }) =>
-              isActive ? "button primary header-extra" : "button header-extra"
-            }
-          >
-            {t("nav.profiles")}
-          </NavLink>
-          <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              isActive ? "button primary header-extra" : "button header-extra"
-            }
-          >
-            {t("nav.settings")}
-          </NavLink>
-          {user?.isAdmin ? (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                isActive ? "button primary header-extra" : "button header-extra"
-              }
-            >
-              {t("nav.admin")}
-            </NavLink>
-          ) : null}
-          {user?.isTeacher ? (
-            <NavLink
-              to="/teacher"
-              className={({ isActive }) =>
-                isActive ? "button primary header-extra" : "button header-extra"
-              }
-            >
-              {t("nav.teacher")}
-            </NavLink>
-          ) : null}
-          {user ? (
-            <button type="button" className="header-extra" onClick={() => void logout()}>
-              {t("nav.logout")}
-            </button>
-          ) : null}
-        </div>
-      </header>
-      <main className="app-main">
-        {!ready ? <p className="muted">{t("common.loading")}</p> : null}
-        {error ? (
-          <div className="card empty">
-            <p>{error === "NETWORK" ? t("common.loadError") : error}</p>
-            <button className="primary" type="button" onClick={() => void refresh()}>
-              {t("common.retry")}
-            </button>
-          </div>
-        ) : null}
-        {ready && !error ? <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} /> : null}
-      </main>
+        </main>
+      </div>
+      <DayRail />
       <MobileDock />
       <ScrollDownHint />
       {user ? <TourButton variant="float" /> : null}
       <Walkthrough />
-    </>
+    </div>
   );
 }
 
@@ -207,7 +143,7 @@ function ScrollNav({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={`nav-wrap${more.left ? " has-left" : ""}${more.right ? " has-right" : ""}`}>
+    <div className={`nav-wrap nav-wrap--header${more.left ? " has-left" : ""}${more.right ? " has-right" : ""}`}>
       {more.left ? (
         <button
           type="button"

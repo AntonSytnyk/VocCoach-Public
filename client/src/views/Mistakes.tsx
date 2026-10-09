@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import Toast from "../components/Toast";
 import { useT } from "../i18n";
 import { LexBubble, useLexOpen } from "../lex";
 import { Pronounce } from "../speak";
@@ -12,6 +13,7 @@ export default function Mistakes() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [mascotOpen, setCoachOpen] = useLexOpen();
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
 
   useEffect(() => {
     api
@@ -20,9 +22,13 @@ export default function Mistakes() {
       .catch((err: Error) => setError(err.message));
   }, []);
 
+  const dismissToast = useCallback(() => setToast(null), []);
+
   async function clearWord(word: WeakWord) {
+    if (!data) return;
     setBusyId(word.id);
     setError("");
+    const snapshot = data;
     try {
       await api.clearMistakes(word.id);
       setData((current) => {
@@ -34,8 +40,12 @@ export default function Mistakes() {
           thisWeek: current.thisWeek,
         };
       });
+      setToast({
+        message: t("mistakes.clearedToast"),
+        undo: () => setData(snapshot),
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not clear mistakes");
+      setError(err instanceof Error ? err.message : t("mistakes.clearError"));
     } finally {
       setBusyId(null);
     }
@@ -46,13 +56,21 @@ export default function Mistakes() {
   }
 
   if (!data) {
-    return <p className="muted">Loading mistakes…</p>;
+    return <p className="muted">{t("mistakes.loading")}</p>;
   }
 
   const worst = data.words[0];
 
   return (
     <>
+      {toast ? (
+        <Toast
+          message={toast.message}
+          actionLabel={toast.undo ? t("common.toastUndo") : undefined}
+          onAction={toast.undo}
+          onDismiss={dismissToast}
+        />
+      ) : null}
       <LexBubble
         mood={worst ? "think" : "cheer"}
         line={
@@ -80,22 +98,20 @@ export default function Mistakes() {
       </LexBubble>
       <div className="eyebrow">{t("mistakes.eyebrow")}</div>
       <h1>{t("mistakes.title")}</h1>
-      <p className="muted">
-        Words you miss keep showing up here, with what you typed versus the right answer.
-      </p>
+      <p className="muted">{t("mistakes.lead")}</p>
 
       <div className="grid">
         <div className="card">
           <div className="stat">{data.words.length}</div>
-          <div className="statlabel">Weak words</div>
+          <div className="statlabel">{t("mistakes.statWeak")}</div>
         </div>
         <div className="card">
           <div className="stat">{data.thisWeek}</div>
-          <div className="statlabel">Mistakes this week</div>
+          <div className="statlabel">{t("mistakes.statWeek")}</div>
         </div>
         <div className="card">
           <div className="stat">{data.totalMistakes}</div>
-          <div className="statlabel">All recorded misses</div>
+          <div className="statlabel">{t("mistakes.statTotal")}</div>
         </div>
       </div>
 
@@ -112,11 +128,9 @@ export default function Mistakes() {
       {!data.words.length ? (
         <div className="card empty">
           <h2>{t("mistakes.empty")}</h2>
-          <p className="muted">
-            Wrong answers and Again ratings from practice will land here so you can see the mix-ups.
-          </p>
+          <p className="muted">{t("mistakes.emptyHint")}</p>
           <Link className="button primary" to="/practice?mode=gap">
-            Start practice
+            {t("mistakes.startPractice")}
           </Link>
         </div>
       ) : (
@@ -130,11 +144,13 @@ export default function Mistakes() {
                     <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} />
                   </h2>
                   <p className="muted">
-                    {word.translation || word.definition || "No meaning yet."}
+                    {word.translation || word.definition || t("mistakes.noMeaning")}
                   </p>
                 </div>
                 <span className="badge">
-                  {word.missCount} miss{word.missCount === 1 ? "" : "es"}
+                  {word.missCount === 1
+                    ? t("mistakes.missCount", { n: word.missCount })
+                    : t("mistakes.missCountPlural", { n: word.missCount })}
                 </span>
               </div>
 
@@ -144,13 +160,14 @@ export default function Mistakes() {
                     <div>
                       {attempt.givenAnswer ? (
                         <p>
-                          You wrote <span className="attempt-given">{attempt.givenAnswer}</span>
-                          {" · "}
-                          expected <span className="attempt-gold">{attempt.expected}</span>
+                          {t("mistakes.wroteExpected", {
+                            given: attempt.givenAnswer,
+                            expected: attempt.expected,
+                          })}
                         </p>
                       ) : (
                         <p>
-                          Marked Again · expected <span className="attempt-gold">{attempt.expected}</span>
+                          {t("mistakes.markedAgain", { expected: attempt.expected })}
                         </p>
                       )}
                       <p className="muted small">
@@ -158,20 +175,20 @@ export default function Mistakes() {
                         {attempt.prompt ? ` · ${clip(attempt.prompt, 80)}` : ""}
                       </p>
                     </div>
-                    <span className="muted small">{timeAgo(attempt.createdAt)}</span>
+                    <span className="muted small">{timeAgo(attempt.createdAt, t)}</span>
                   </li>
                 ))}
               </ul>
 
               <div className="form-actions">
                 <Link className="button primary" to="/practice?mode=weak">
-                  Practise
+                  {t("mistakes.practiseWord")}
                 </Link>
                 <Link className="button" to={`/words/${word.id}`}>
-                  Edit word
+                  {t("mistakes.editWord")}
                 </Link>
                 <button type="button" disabled={busyId === word.id} onClick={() => void clearWord(word)}>
-                  {busyId === word.id ? "Clearing…" : "Clear"}
+                  {busyId === word.id ? t("mistakes.clearing") : t("mistakes.clear")}
                 </button>
               </div>
             </article>
@@ -186,13 +203,13 @@ function clip(value: string, max: number) {
   return value.length > max ? `${value.slice(0, max - 1).trim()}…` : value;
 }
 
-function timeAgo(iso: string) {
+function timeAgo(iso: string, t: (key: string, vars?: Record<string, string | number>) => string) {
   const ms = Date.now() - new Date(iso).getTime();
   const minutes = Math.max(0, Math.round(ms / 60_000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return t("mistakes.timeJustNow");
+  if (minutes < 60) return t("mistakes.timeMinutes", { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t("mistakes.timeHours", { n: hours });
   const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return t("mistakes.timeDays", { n: days });
 }

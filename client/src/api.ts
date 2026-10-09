@@ -110,6 +110,11 @@ export const api = {
           : {},
       }),
     }),
+  trackEvent: (name: string, props?: Record<string, unknown>) =>
+    request<void>("/analytics/event", {
+      method: "POST",
+      body: JSON.stringify({ name, props: props ?? {} }),
+    }),
   register: (payload: {
     name: string;
     email: string;
@@ -292,7 +297,13 @@ export const api = {
   reviewWord: (
     id: number,
     rating: Rating,
-    extra?: { answer?: string; correct?: boolean; exerciseType?: string; prompt?: string },
+    extra?: {
+      answer?: string;
+      correct?: boolean;
+      exerciseType?: string;
+      prompt?: string;
+      contextId?: number;
+    },
   ) =>
     request<Word>(`/words/${id}/review`, {
       method: "POST",

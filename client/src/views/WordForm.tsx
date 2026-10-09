@@ -6,7 +6,7 @@ import { nativeLangMeta } from "../languages";
 import { useProfile } from "../profile";
 import { SpeakButton } from "../speak";
 import TopicPick from "../components/TopicPick";
-import { CEFR_LEVELS, type AiStatus, type WordInput } from "../types";
+import { CEFR_LEVELS, type AiStatus, type WordContextInput, type WordInput } from "../types";
 
 const empty: WordInput = {
   word: "",
@@ -36,6 +36,8 @@ export default function WordForm() {
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [aiNote, setAiNote] = useState("");
   const enrichingRef = useRef(false);
+  const [contextDrafts, setContextDrafts] = useState<WordContextInput[]>([]);
+  const [selectedContexts, setSelectedContexts] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     api.getAiStatus().then(setAi).catch(() => setAi(null));
@@ -44,6 +46,8 @@ export default function WordForm() {
   useEffect(() => {
     if (!id) {
       setForm({ ...empty, level: current?.level ?? "B2" });
+      setContextDrafts([]);
+      setSelectedContexts({});
       setLoading(false);
       setAiNote("");
       return;
@@ -51,7 +55,7 @@ export default function WordForm() {
 
     api
       .getWord(id)
-      .then((word) =>
+      .then((word) => {
         setForm({
           word: word.word,
           translation: word.translation,
@@ -62,8 +66,18 @@ export default function WordForm() {
           source: word.source,
           notes: word.notes,
           ipa: word.ipa || "",
-        }),
-      )
+        });
+        const drafts =
+          word.contexts?.map((ctx) => ({
+            id: ctx.id,
+            sentence: ctx.sentence,
+            targetForm: ctx.targetForm,
+            translation: ctx.translation,
+            source: ctx.source,
+          })) ?? [];
+        setContextDrafts(drafts);
+        setSelectedContexts(Object.fromEntries(drafts.map((_, index) => [index, true])));
+      })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id, current?.id, current?.level]);
@@ -110,10 +124,23 @@ export default function WordForm() {
         notes: current.notes || context.notes,
         ipa: force || !current.ipa ? context.ipa || current.ipa : current.ipa,
       }));
+      if (context.example.trim()) {
+        setContextDrafts((rows) => {
+          const next = [
+            ...rows,
+            {
+              sentence: context.example,
+              targetForm: context.word,
+              translation: context.translation,
+              source: "ai" as const,
+            },
+          ];
+          setSelectedContexts((picked) => ({ ...picked, [next.length - 1]: true }));
+          return next;
+        });
+      }
       setAiNote(
-        context.provider === "dictionary"
-          ? "Context added from a free dictionary."
-          : "Context added by AI.",
+        context.provider === "dictionary" ? t("word.contextDict") : t("word.contextAi"),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add context");
@@ -127,10 +154,12 @@ export default function WordForm() {
     event.preventDefault();
     setError("");
     try {
+      const contexts = contextDrafts.filter((_, index) => selectedContexts[index]);
+      const payload = { ...form, contexts };
       if (isEdit && id) {
-        await api.updateWord(Number(id), form);
+        await api.updateWord(Number(id), payload);
       } else {
-        await api.createWord(form);
+        await api.createWord(payload);
       }
       navigate("/vocabulary");
     } catch (err) {
@@ -227,8 +256,35 @@ export default function WordForm() {
             placeholder={t("word.exampleHint", { lang: courseLang })}
           />
 
-          <fieldset className="word-form__fieldset">
-            <legend>{t("word.level")}</legend>
+          {contextDrafts.length > 0 ? (
+            <fieldset className="word-form__fieldset">
+              <legend>{t("word.contextsPick")}</legend>
+              <p className="muted small">{t("word.contextsPickHint")}</p>
+              <ul className="word-context-list">
+                {contextDrafts.map((ctx, index) => (
+                  <li key={`${ctx.sentence}-${index}`}>
+                    <label className="word-context-list__item">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedContexts[index])}
+                        onChange={(event) =>
+                          setSelectedContexts((picked) => ({
+                            ...picked,
+                            [index]: event.target.checked,
+                          }))
+                        }
+                      />
+                      <span>{ctx.sentence}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          ) : null}
+
+          <fieldset className="word-form__fieldset word-form__fieldset--extra">
+            <legend>{t("word.extra")}</legend>
+            <p className="muted small">{t("word.level")}</p>
             <div className="level-pick">
               {CEFR_LEVELS.map((item) => (
                 <button
@@ -241,33 +297,28 @@ export default function WordForm() {
                 </button>
               ))}
             </div>
-          </fieldset>
-
-          <fieldset className="word-form__fieldset">
-            <legend>{t("word.topic")}</legend>
+            <p className="muted small" style={{ marginTop: 12 }}>{t("word.topic")}</p>
             <TopicPick
               value={form.topic}
               onChange={(next) => update("topic", next)}
               allowCustom
             />
+            <label>{t("word.source")}</label>
+            <input
+              value={form.source}
+              onChange={(e) => update("source", e.target.value)}
+              onFocus={scrollFieldIntoView}
+              placeholder="Article, course, conversation..."
+            />
+            <label>{t("word.notes")}</label>
+            <textarea
+              value={form.notes}
+              onChange={(e) => update("notes", e.target.value)}
+              onFocus={scrollFieldIntoView}
+              rows={2}
+              placeholder={t("word.notesPlaceholder")}
+            />
           </fieldset>
-
-          <label>{t("word.source")}</label>
-          <input
-            value={form.source}
-            onChange={(e) => update("source", e.target.value)}
-            onFocus={scrollFieldIntoView}
-            placeholder="Article, course, conversation..."
-          />
-
-          <label>{t("word.notes")}</label>
-          <textarea
-            value={form.notes}
-            onChange={(e) => update("notes", e.target.value)}
-            onFocus={scrollFieldIntoView}
-            rows={2}
-            placeholder="Personal notes"
-          />
 
           {error ? <p className="error">{error}</p> : null}
 

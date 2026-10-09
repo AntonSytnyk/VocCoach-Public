@@ -69,6 +69,9 @@ function mapWord(row: WordRow): Word {
     dueAt: toIso(row.due_at),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
+    contexts: [],
+    contextsMastered: 0,
+    contextsTotal: 0,
   };
 }
 

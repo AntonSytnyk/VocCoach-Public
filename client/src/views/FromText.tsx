@@ -110,6 +110,9 @@ export default function FromText() {
         translation,
         definition,
         example,
+        contexts: example
+          ? [{ sentence: example, targetForm: target.word, translation, source: "text" }]
+          : undefined,
         level,
         topic,
         source: "From text",

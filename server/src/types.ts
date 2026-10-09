@@ -3,6 +3,27 @@ export type CefrLevel = (typeof CEFR_LEVELS)[number];
 export type WordStatus = "New" | "Learning" | "Familiar" | "Mastered";
 export type Rating = "Again" | "Hard" | "Good" | "Easy";
 
+export type WordContextSource = "ai" | "text" | "user" | "deck";
+
+export type WordSentenceContext = {
+  id: number;
+  sentence: string;
+  targetForm: string;
+  translation: string;
+  source: WordContextSource;
+  lastShownAt: string | null;
+  recalledAt: string | null;
+};
+
+export type WordContextInput = {
+  id?: number;
+  sentence: string;
+  targetForm?: string;
+  target_form?: string;
+  translation?: string;
+  source?: WordContextSource | string;
+};
+
 export type Word = {
   id: number;
   word: string;
@@ -19,6 +40,9 @@ export type Word = {
   dueAt: string;
   createdAt: string;
   updatedAt: string;
+  contexts: WordSentenceContext[];
+  contextsMastered: number;
+  contextsTotal: number;
 };
 
 export type WordInput = {
@@ -31,6 +55,7 @@ export type WordInput = {
   source?: string;
   notes?: string;
   ipa?: string;
+  contexts?: WordContextInput[];
 };
 
 export type Stats = {
