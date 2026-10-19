@@ -28,6 +28,8 @@
         <item name="backgroundTint">@color/brand</item>
     </style>
 
+    <style name="Text" parent="TextAppearance.Material3.BodyMedium" />
+
     <style name="Text.Eyebrow">
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
