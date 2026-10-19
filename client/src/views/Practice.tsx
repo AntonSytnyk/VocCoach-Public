@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
@@ -9,8 +9,10 @@ import {
   buildSession,
   classifyAnswer,
   expectedExerciseAnswer,
+  isDailyLessonMode,
   isPracticeMode,
   PRIMARY_PRACTICE_MODE,
+  remainingDailyQuota,
   SECONDARY_PRACTICE_MODES,
   wordHintPrefix,
   xpForRating,
@@ -70,12 +72,16 @@ export default function Practice() {
     startedAt: 0,
   });
   const [mascotOpen, setCoachOpen] = useLexOpen();
+  const [goalDone, setGoalDone] = useState(false);
+  const reviewsInSessionRef = useRef(0);
+  const quotaRef = useRef<{ goal: number; startToday: number } | null>(null);
 
   const queue = active;
 
   useEffect(() => {
     if (!mode) {
       setActive(null);
+      setGoalDone(false);
       return;
     }
 
@@ -85,12 +91,35 @@ export default function Practice() {
     setSummary(null);
     setPlanTotal(0);
     setCompletedSteps(0);
+    setGoalDone(false);
+    reviewsInSessionRef.current = 0;
+    quotaRef.current = null;
     resetCard();
+
+    // Wait for the profile so the daily quota is real (avoids starting at 11/10).
+    if (isDailyLessonMode(mode) && !current) {
+      return;
+    }
+
+    const goal = current?.dailyGoal ?? 10;
+    const startToday = current?.practiceToday ?? 0;
+    const remaining = remainingDailyQuota(startToday, goal);
+
+    if (isDailyLessonMode(mode) && remaining === 0) {
+      setActive([]);
+      setGoalDone(true);
+      return;
+    }
 
     Promise.all([loadDue(mode), api.getWords()])
       .then(([due, words]) => {
         setLibrary(words);
-        const session = buildSession(mode === "weak" ? "mixed" : mode, due, words);
+        const session = buildSession(mode === "weak" ? "mixed" : mode, due, words, {
+          limit: isDailyLessonMode(mode) ? remaining : undefined,
+        });
+        if (isDailyLessonMode(mode)) {
+          quotaRef.current = { goal, startToday };
+        }
         setActive(session);
         setPlanTotal(session.length);
         setSessionStats({
@@ -106,7 +135,8 @@ export default function Practice() {
         }
       })
       .catch((err: Error) => setError(err.message));
-  }, [mode]);
+    // Depend on profile id (not practiceToday) so a mid-session count bump does not rebuild the queue.
+  }, [mode, current?.id]);
 
   function start(next: PracticeMode) {
     setParams({ mode: next });
@@ -214,6 +244,7 @@ export default function Practice() {
         contextId: current.contextId,
       });
       await refresh();
+      reviewsInSessionRef.current += 1;
 
       const xpGain = xpForRating(rating);
       const nextStats = { ...sessionStats };
@@ -228,11 +259,17 @@ export default function Practice() {
       }
       setSessionStats(nextStats);
 
-      const rest = queue.slice(1);
-      let retryQueue = retries;
-      if (rating === "Again") {
+      const quota = quotaRef.current;
+      const hitDailyGoal =
+        isDailyLessonMode(mode) &&
+        quota != null &&
+        quota.startToday + reviewsInSessionRef.current >= quota.goal;
+
+      const rest = hitDailyGoal ? [] : queue.slice(1);
+      let retryQueue = hitDailyGoal ? [] : retries;
+      if (!hitDailyGoal && rating === "Again") {
         retryQueue = [...retries, { ...current, word: updated }];
-      } else {
+      } else if (rating !== "Again") {
         setCompletedSteps((n) => n + 1);
       }
 
@@ -242,6 +279,7 @@ export default function Practice() {
           setRetries([]);
         } else {
           setActive([]);
+          if (hitDailyGoal) setGoalDone(true);
           const done: SessionSummary = {
             xp: nextStats.xp,
             correct: nextStats.correct,
@@ -256,6 +294,7 @@ export default function Practice() {
             correct: done.correct,
             again: done.again,
             planned: planTotal,
+            goalDone: hitDailyGoal,
           });
         }
       } else {
@@ -325,11 +364,42 @@ export default function Practice() {
   }
 
   if (!queue.length) {
+    if (goalDone || (isDailyLessonMode(mode) && (current?.practiceToday ?? 0) >= (current?.dailyGoal ?? 10))) {
+      return (
+        <>
+          <LexBubble
+            mood="cheer"
+            line={t("practice.lexGoal")}
+            open={mascotOpen}
+            onOpen={setCoachOpen}
+            className="mascot-practice"
+          >
+            <div className="mascot-actions">
+              <Link className="button primary" to="/">
+                {t("nav.learn")}
+              </Link>
+            </div>
+          </LexBubble>
+          <div className="card empty">
+            <h2>{t("practice.goalDoneTitle")}</h2>
+            <p className="muted">{t("practice.goalDoneHint")}</p>
+            <div className="form-actions" style={{ justifyContent: "center" }}>
+              <Link className="button primary" to="/">
+                {t("nav.learn")}
+              </Link>
+              <button type="button" onClick={() => setParams({})}>
+                {t("practice.exercises")}
+              </button>
+            </div>
+          </div>
+        </>
+      );
+    }
 
     const emptyLine =
       mode === "weak"
         ? t("practice.lexEmptyWeak")
-        : mode === "gap"
+        : isDailyLessonMode(mode)
           ? t("practice.lexEmptyGap")
           : t("practice.lexEmptyDeck");
 
@@ -352,7 +422,7 @@ export default function Practice() {
           <h2>
             {mode === "weak"
               ? t("practice.noWeak")
-              : mode === "gap"
+              : isDailyLessonMode(mode)
                 ? t("practice.noGap")
                 : mode === "translation"
                   ? t("practice.noTranslation")
@@ -361,7 +431,7 @@ export default function Practice() {
           <p className="muted">
             {mode === "weak"
               ? t("practice.noWeakHint")
-              : mode === "gap"
+              : isDailyLessonMode(mode)
                 ? t("practice.noGapHint")
                 : t("practice.noWordsHint")}
           </p>
@@ -474,7 +544,13 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
   let line = t("practice.lexChoose");
   let action: { label: string; run: () => void } | null = null;
 
-  if ((weak ?? 0) > 0) {
+  const dailyDone = goal > 0 && today >= goal;
+
+  if (dailyDone) {
+    mood = "cheer";
+    line = t("practice.lexGoal");
+    action = null;
+  } else if ((weak ?? 0) > 0) {
     mood = "think";
     line = t("practice.lexWeak", { n: weak ?? 0 });
     action = { label: t("practice.lexStartWeak"), run: () => onStart("weak") };
@@ -482,9 +558,6 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
     mood = "think";
     line = t("practice.lexDue", { n: due ?? 0 });
     action = { label: t("practice.lexStartLesson"), run: () => onStart(PRIMARY_PRACTICE_MODE) };
-  } else if (due === 0 && weak === 0 && goal > 0 && today >= goal) {
-    mood = "cheer";
-    line = t("practice.lexGoal");
   } else if (due === 0 && weak === 0) {
     line = t("practice.lexQuiet");
   }
@@ -508,7 +581,10 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
         <button
           type="button"
           className="practice-hero"
-          onClick={() => onStart(PRIMARY_PRACTICE_MODE)}
+          disabled={dailyDone}
+          onClick={() => {
+            if (!dailyDone) onStart(PRIMARY_PRACTICE_MODE);
+          }}
         >
           <div className="practice-hero__top">
             <span className="practice-hero__badge">{t("practice.lessonFeatured")}</span>

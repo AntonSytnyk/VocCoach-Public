@@ -93,9 +93,15 @@ export default function Dashboard() {
               : t("dash.todayStreakHint", { n: streak + 1 })}
           </p>
         </div>
-        <Link className="button primary btn" to={currentNode?.to ?? "/practice?mode=lesson"}>
-          {lessonCta}
-        </Link>
+        {today >= goal ? (
+          <Link className="button primary btn" to="/vocabulary">
+            {t("dash.goalDoneCta")}
+          </Link>
+        ) : (
+          <Link className="button primary btn" to={currentNode?.to ?? "/practice?mode=lesson"}>
+            {lessonCta}
+          </Link>
+        )}
       </section>
 
       {weak > 0 ? (

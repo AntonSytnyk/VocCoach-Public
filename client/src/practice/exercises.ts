@@ -48,14 +48,18 @@ export const PRACTICE_MODES: { id: PracticeMode; title: string; blurb: string }[
       weak: { title: "Weak words", blurb: "" },
       lesson: {
         title: "Today's lesson",
-        blurb: "Mixed steps with sentences from your contexts.",
+        blurb: "Fill the missing word in a sentence — your daily basics.",
       },
       wordBank: { title: "", blurb: "" },
       contextPick: { title: "", blurb: "" },
     };
     return { id, ...meta[id] };
   }),
-  { id: "lesson", title: "Today's lesson", blurb: "Mixed steps with sentences from your contexts." },
+  {
+    id: "lesson",
+    title: "Today's lesson",
+    blurb: "Fill the missing word in a sentence — your daily basics.",
+  },
 ];
 
 const FALLBACK_DISTRACTORS: Record<string, string[]> = {
@@ -96,15 +100,16 @@ const FALLBACK_DISTRACTORS: Record<string, string[]> = {
 };
 
 const MIX_ORDER: ExerciseType[] = ["gap", "gap", "translation", "choice", "gap", "listen", "flashcard"];
-const LESSON_ORDER: ExerciseType[] = [
-  "gap",
-  "gap",
-  "wordBank",
-  "translation",
-  "contextPick",
-  "listen",
-  "flashcard",
-];
+
+/** Daily lesson is gap-fill only — the 10 basic tasks. */
+export function isDailyLessonMode(mode: PracticeMode | null | undefined) {
+  return mode === "lesson" || mode === "gap";
+}
+
+export function remainingDailyQuota(practiceToday: number, dailyGoal: number) {
+  if (!Number.isFinite(dailyGoal) || dailyGoal <= 0) return Number.POSITIVE_INFINITY;
+  return Math.max(0, Math.floor(dailyGoal) - Math.max(0, Math.floor(practiceToday)));
+}
 
 export function pickPracticeContext(contexts: WordSentenceContext[]) {
   if (!contexts.length) return null;
@@ -239,21 +244,33 @@ function editDistanceAtMostOne(a: string, b: string) {
   return edits + (lb - j) + (la - i) <= 1;
 }
 
-export function buildSession(mode: PracticeMode, due: Word[], library: Word[]): Exercise[] {
-  return due
+export function buildSession(
+  mode: PracticeMode,
+  due: Word[],
+  library: Word[],
+  options?: { limit?: number },
+): Exercise[] {
+  const exercises = due
     .map((word, index) => {
-      if (mode === "lesson") {
-        return firstAvailable(word, library, rotate(LESSON_ORDER, index));
+      // Daily basics: only insert-the-word-in-a-sentence (gap).
+      if (mode === "lesson" || mode === "gap") {
+        return buildExercise("gap", word, library);
       }
       if (mode === "mixed" || mode === "weak") {
         return firstAvailable(word, library, rotate(MIX_ORDER, index));
       }
-      if (mode === "gap" || mode === "translation" || mode === "listen" || mode === "choice") {
+      if (mode === "translation" || mode === "listen" || mode === "choice") {
         return buildExercise(mode, word, library);
       }
       return buildExercise(mode, word, library) ?? buildExercise("flashcard", word, library);
     })
     .filter((item): item is Exercise => Boolean(item));
+
+  const limit = options?.limit;
+  if (limit != null && Number.isFinite(limit) && limit >= 0) {
+    return exercises.slice(0, Math.floor(limit));
+  }
+  return exercises;
 }
 
 function firstAvailable(word: Word, library: Word[], preferred: ExerciseType[]) {

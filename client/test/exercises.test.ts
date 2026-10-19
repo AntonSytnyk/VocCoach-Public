@@ -7,6 +7,7 @@ import {
   classifyAnswer,
   formatWordHint,
   isPracticeMode,
+  remainingDailyQuota,
   wordHintPrefix,
 } from "../src/practice/exercises";
 import type { Word } from "../src/types";
@@ -156,5 +157,17 @@ describe("buildSession", () => {
     expect(exercise?.type).toBe("choice");
     expect(exercise?.prompt).toBe("The plan looks feasible on paper.");
     expect(exercise?.promptLabel).toBe("practice.choiceFromExample");
+  });
+
+  it("builds lesson sessions as gap-fill only", () => {
+    const session = buildSession("lesson", [overwhelmed, deadline], library);
+    expect(session.length).toBe(2);
+    expect(session.every((item) => item.type === "gap")).toBe(true);
+  });
+
+  it("caps the session to the remaining daily quota", () => {
+    expect(buildSession("lesson", [overwhelmed, deadline], library, { limit: 1 })).toHaveLength(1);
+    expect(remainingDailyQuota(11, 10)).toBe(0);
+    expect(remainingDailyQuota(7, 10)).toBe(3);
   });
 });

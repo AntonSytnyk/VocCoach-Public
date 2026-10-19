@@ -42,6 +42,15 @@ export default function AddWordTab() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  function updateContext(index: number, patch: Partial<WordContextInput>) {
+    setContextDrafts((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+    if (patch.sentence !== undefined && index === 0) {
+      update("example", patch.sentence);
+    }
+  }
+
   async function findContexts() {
     const word = form.word.trim();
     if (!word || enrichingRef.current) return;
@@ -181,19 +190,30 @@ export default function AddWordTab() {
           </div>
           <div className="stack">
             {contextDrafts.map((ctx, index) => (
-              <label key={`${ctx.sentence}-${index}`} className="ctx-pick">
+              <div key={index} className="ctx-pick">
                 <input
                   type="checkbox"
                   checked={Boolean(selectedContexts[index])}
                   onChange={(e) =>
                     setSelectedContexts((picked) => ({ ...picked, [index]: e.target.checked }))
                   }
+                  aria-label={t("add.contextsLabel")}
                 />
-                <div>
-                  <p>{ctx.sentence}</p>
-                  {ctx.translation ? <p className="muted small">{ctx.translation}</p> : null}
+                <div className="ctx-pick__body">
+                  <textarea
+                    className="ctx-pick__sentence"
+                    rows={2}
+                    value={ctx.sentence}
+                    onChange={(e) => updateContext(index, { sentence: e.target.value })}
+                  />
+                  <input
+                    className="ctx-pick__translation"
+                    value={ctx.translation ?? ""}
+                    onChange={(e) => updateContext(index, { translation: e.target.value })}
+                    placeholder={t("word.translation", { lang: native.nativeName })}
+                  />
                 </div>
-              </label>
+              </div>
             ))}
             <label className="ctx-pick ctx-pick--own">
               <span className="ctx-pick__own-title">{t("add.ownContext")}</span>
