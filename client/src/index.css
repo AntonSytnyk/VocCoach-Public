@@ -5206,13 +5206,40 @@ textarea.field {
   align-items: stretch;
 }
 
+.add-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .add-row .field {
   flex: 1 1 220px;
+}
+
+.add-words-input {
+  min-height: 5.5rem;
+  resize: vertical;
+  line-height: 1.45;
+  font-weight: 700;
 }
 
 .add-row__btn {
   flex: none;
   white-space: nowrap;
+}
+
+.add-row--stack .add-row__btn {
+  align-self: flex-start;
+}
+
+.ctx-pick__example {
+  margin-top: 2px;
+  font-weight: 600;
+  font-size: 15px;
+  opacity: 0.92;
+}
+
+.ctx-pick--error {
+  border-color: #e11d48;
 }
 
 .hint {
