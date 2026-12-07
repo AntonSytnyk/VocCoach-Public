@@ -6,6 +6,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
@@ -29,19 +30,19 @@ class VocabularyActivity : AppCompatActivity() {
             finish()
         }
 
-        listView.setOnItemLongClickListener { _, _, position, _ ->
+        listView.setOnItemClickListener { _, _, position, _ ->
             val word = words[position]
             AlertDialog.Builder(this)
                 .setTitle("Usunąć słowo?")
                 .setMessage("${word.english} — ${word.polish}")
-                .setPositiveButton("Tak") { _, _ ->
+                .setPositiveButton("Usuń") { _, _ ->
                     words.removeAt(position)
                     WordStorage.save(this, words)
                     showWords()
+                    Toast.makeText(this, "Usunięto: ${word.english}", Toast.LENGTH_SHORT).show()
                 }
-                .setNegativeButton("Nie", null)
+                .setNegativeButton("Anuluj", null)
                 .show()
-            true
         }
     }
 
@@ -52,7 +53,7 @@ class VocabularyActivity : AppCompatActivity() {
     }
 
     private fun showWords() {
-        countText.text = "Słów: ${words.size} (przytrzymaj słowo, aby usunąć)"
+        countText.text = "Słów: ${words.size} (dotknij słowo, aby usunąć)"
         val items = words.map { "${it.english} — ${it.polish}\n${it.context}" }
         listView.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, items)
     }
