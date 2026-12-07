@@ -1,9 +1,7 @@
 package com.example.voccoach
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
@@ -17,12 +15,6 @@ class LoginActivity : AppCompatActivity() {
         val emailInput = findViewById<EditText>(R.id.emailInput)
         val passwordInput = findViewById<EditText>(R.id.passwordInput)
         val loginButton = findViewById<Button>(R.id.loginButton)
-
-        emailInput.requestFocus()
-        emailInput.post {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(emailInput, InputMethodManager.SHOW_FORCED)
-        }
 
         loginButton.setOnClickListener {
             val email = emailInput.text.toString().trim()
