@@ -5,7 +5,7 @@ Short Android demo for school: Login, Vocabulary, Quiz.
 ## Open in Android Studio
 
 1. Install Android Studio
-2. File → Open → this folder (`android-simple`)
+2. File → Open → this folder (`mobile/android`)
 3. Wait for Gradle sync
 4. Run on emulator
 
