@@ -19,6 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="Email"
+        android:autoHandwritingEnabled="false"
         android:inputType="text"
         android:text="dima@school.com" />
 
@@ -28,6 +29,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:hint="Password"
+        android:autoHandwritingEnabled="false"
         android:inputType="textPassword"
         android:text="1234" />
 
