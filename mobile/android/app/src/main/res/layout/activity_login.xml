@@ -9,10 +9,16 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="24dp"
         android:text="@string/app_name"
         android:textSize="28sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
+        android:text="Ucz się angielskiego w kontekście"
+        android:textSize="14sp" />
 
     <EditText
         android:id="@+id/emailInput"
@@ -28,7 +34,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:hint="Password"
+        android:hint="Hasło"
         android:autoHandwritingEnabled="false"
         android:inputType="textPassword"
         android:text="1234" />
@@ -38,5 +44,5 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
-        android:text="Login" />
+        android:text="Zaloguj się" />
 </LinearLayout>

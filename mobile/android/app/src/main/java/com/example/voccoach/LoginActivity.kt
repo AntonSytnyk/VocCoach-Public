@@ -21,7 +21,7 @@ class LoginActivity : AppCompatActivity() {
             val password = passwordInput.text.toString().trim()
 
             if (email.isEmpty() || password.isEmpty()) {
-                Toast.makeText(this, "Enter email and password", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Wpisz email i hasło", Toast.LENGTH_SHORT).show()
             } else {
                 val intent = Intent(this, MenuActivity::class.java)
                 intent.putExtra("email", email)

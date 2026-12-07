@@ -13,7 +13,7 @@ class MenuActivity : AppCompatActivity() {
 
         val email = intent.getStringExtra("email") ?: ""
         val welcomeText = findViewById<TextView>(R.id.welcomeText)
-        welcomeText.text = "Hello, $email"
+        welcomeText.text = "Cześć, $email!"
 
         findViewById<Button>(R.id.vocabularyButton).setOnClickListener {
             startActivity(Intent(this, VocabularyActivity::class.java))

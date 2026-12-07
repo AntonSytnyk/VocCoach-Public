@@ -2,5 +2,6 @@ package com.example.voccoach
 
 data class Word(
     val english: String,
-    val translation: String
+    val polish: String,
+    val context: String
 )

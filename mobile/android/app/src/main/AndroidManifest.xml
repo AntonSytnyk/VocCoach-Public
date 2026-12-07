@@ -18,7 +18,14 @@
         </activity>
 
         <activity android:name=".MenuActivity" />
-        <activity android:name=".VocabularyActivity" />
-        <activity android:name=".QuizActivity" />
+        <activity
+            android:name=".VocabularyActivity"
+            android:label="Słownik" />
+        <activity
+            android:name=".AddWordActivity"
+            android:label="Nowe słowo" />
+        <activity
+            android:name=".QuizActivity"
+            android:label="Quiz" />
     </application>
 </manifest>
