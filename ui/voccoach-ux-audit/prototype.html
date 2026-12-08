@@ -61,7 +61,6 @@ mark { background: var(--brand-l); color: var(--brand-d); border-radius: 6px; pa
 .ic.fill { fill: currentColor; stroke: none; }
 [hidden] { display: none !important; }
 
-/* ---------- buttons ---------- */
 .btn {
   --c: var(--brand); --cd: var(--brand-d);
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -90,7 +89,6 @@ mark { background: var(--brand-l); color: var(--brand-d); border-radius: 6px; pa
 .tag.ok { background: var(--ok-bg); color: var(--ok-d); }
 .tag.brand { background: var(--brand-l); color: var(--brand-d); }
 
-/* ---------- shell ---------- */
 .shell { display: grid; grid-template-columns: 1fr; min-height: 100dvh; }
 .col { min-width: 0; }
 .sidebar, .rail { display: none; }
@@ -150,7 +148,6 @@ main { width: 100%; max-width: 660px; margin: 0 auto; padding: 16px 16px calc(11
   .rail { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; height: 100dvh; overflow: auto; padding: 24px 28px 24px 4px; }
 }
 
-/* ---------- home ---------- */
 .today { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: center; }
 .today .btn { grid-column: 1 / -1; margin-top: 10px; }
 .today h2 { font-size: 19px; margin: 2px 0 2px; }
@@ -205,7 +202,6 @@ main { width: 100%; max-width: 660px; margin: 0 auto; padding: 16px 16px calc(11
 @media (max-width: 420px) { .node-label { display: none; } }
 .path .mascot-side { position: absolute; top: 34%; width: 110px; pointer-events: none; }
 
-/* ---------- rail ---------- */
 .rail-stats { display: flex; justify-content: space-between; padding: 4px 4px 4px; }
 .rail .card h3 { margin-bottom: 10px; }
 .goal-row { display: flex; gap: 14px; align-items: center; }
@@ -222,7 +218,6 @@ main { width: 100%; max-width: 660px; margin: 0 auto; padding: 16px 16px calc(11
 .mini-list li { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; }
 .mini-list li span { color: var(--muted); font-weight: 600; text-align: right; }
 
-/* ---------- words ---------- */
 .page-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .seg-bar { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--track); margin: 12px 0 10px; gap: 2px; }
 .seg-bar i { display: block; height: 100%; }
@@ -257,7 +252,6 @@ main { width: 100%; max-width: 660px; margin: 0 auto; padding: 16px 16px calc(11
 .str.s4 i { background: var(--brand); }
 .empty { text-align: center; padding: 30px 10px; color: var(--muted); font-weight: 700; }
 
-/* ---------- sheet ---------- */
 .sheet-wrap { position: fixed; inset: 0; z-index: 80; background: rgb(12 22 16 / 45%); display: flex; align-items: flex-end; justify-content: center; animation: fade .18s; }
 .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 90dvh; overflow: auto; border-radius: 26px 26px 0 0; padding: 10px 20px calc(24px + var(--safe-b)); animation: up .25s cubic-bezier(.2,.8,.2,1); }
 .sheet::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 9px; background: var(--line); margin: 0 auto 14px; }
@@ -286,7 +280,6 @@ main { width: 100%; max-width: 660px; margin: 0 auto; padding: 16px 16px calc(11
 .ctx-check { color: var(--ok); }
 .ctx-check.no { color: #c3ccc5; }
 
-/* ---------- add ---------- */
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #e9eeea; border-radius: 16px; padding: 4px; gap: 4px; }
 .seg button { border: 0; background: none; border-radius: 12px; padding: 10px 6px; font-weight: 900; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; justify-content: center; font-size: 15px; }
 .seg button .ic { width: 20px; height: 20px; }
@@ -316,7 +309,6 @@ summary { font-weight: 800; color: var(--brand); cursor: pointer; }
 .deck .btn { margin-top: 8px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 
-/* ---------- progress ---------- */
 .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (min-width: 600px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
 .stat { display: flex; gap: 10px; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 12px 14px; }
@@ -346,7 +338,6 @@ summary { font-weight: 800; color: var(--brand); cursor: pointer; }
 .badge b { font-size: 15px; }
 .badge span { font-size: 13px; color: var(--muted); font-weight: 600; }
 
-/* ---------- profile ---------- */
 .avatar { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-l); color: var(--brand-d); font-weight: 900; font-size: 30px; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--line); flex: none; }
 .avatar.sm { width: 40px; height: 40px; font-size: 17px; }
 .prof-h { display: flex; gap: 16px; align-items: center; }
@@ -363,7 +354,6 @@ summary { font-weight: 800; color: var(--brand); cursor: pointer; }
 .prof-chip.on { border-color: var(--brand-m); background: #f4fbf6; }
 .prof-chip.add { padding: 8px 14px; color: var(--brand); border-style: dashed; }
 
-/* ---------- focus mode (welcome / lesson / summary) ---------- */
 body.focus-mode .shell { display: none; }
 .focus { min-height: 100dvh; background: #fff; }
 
@@ -465,7 +455,6 @@ body.focus-mode .shell { display: none; }
 .shake { animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
-/* summary */
 .summary { min-height: 100dvh; display: flex; justify-content: center; position: relative; overflow: hidden; }
 .sum-in { width: 100%; max-width: 560px; padding: calc(30px + env(safe-area-inset-top)) 20px calc(30px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; position: relative; z-index: 1; }
 .sum-in h1 { font-size: 32px; color: var(--xp-d); }
@@ -486,7 +475,6 @@ body.focus-mode .shell { display: none; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 3px; animation: fall linear forwards; z-index: 0; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
-/* welcome / onboarding */
 .welcome { min-height: 100dvh; display: flex; flex-direction: column; background: linear-gradient(180deg, #fff 0, #f2f8f3 100%); }
 .w-top { display: flex; align-items: center; justify-content: space-between; padding: calc(14px + env(safe-area-inset-top)) 20px 10px; max-width: 1100px; width: 100%; margin: 0 auto; }
 .logo { font-weight: 900; font-size: 20px; color: var(--brand); display: flex; align-items: center; gap: 8px; }
@@ -523,7 +511,6 @@ body.focus-mode .shell { display: none; }
 .ob-opt.on { border-color: #84c5f4; background: #eef6ff; }
 .ob-opt .lv { width: 44px; height: 44px; border-radius: 12px; background: var(--brand-l); color: var(--brand-d); display: grid; place-items: center; font-weight: 900; flex: none; }
 
-/* toast + proto menu */
 .toast { position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translate(-50%, 20px); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 800; opacity: 0; pointer-events: none; transition: .25s; z-index: 120; max-width: calc(100vw - 32px); text-align: center; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (min-width: 768px) { .toast { bottom: 32px; } }
@@ -603,9 +590,6 @@ body.in-lesson .proto, body.in-onboarding .proto { display: none; }
 <div class="proto" id="proto"></div>
 
 <script>
-/* =========================================================
-   DATA
-   ========================================================= */
 const S = {
   name: 'Дима', level: 'B1', course: 'Английский',
   xp: 30, goal: 50, streak: 12, streakToday: false, freezes: 1, record: 21,
@@ -711,9 +695,6 @@ const EXTRACT = [
   { word: 'scope', tr: 'объём (работ), рамки', s: 'Eventually, we agreed on a realistic timeline and reduced the scope of the first version.' },
 ];
 
-/* =========================================================
-   HELPERS
-   ========================================================= */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -796,7 +777,7 @@ function beep(ok) {
       o.start(t + d);
       o.stop(t + d + 0.22);
     });
-  } catch (e) { /* audio is optional */ }
+  } catch (e) {}
 }
 function openSheet(html) {
   const w = $('#sheet');
@@ -805,9 +786,6 @@ function openSheet(html) {
 }
 function closeSheet() { const w = $('#sheet'); w.hidden = true; w.innerHTML = ''; }
 
-/* =========================================================
-   ROUTER
-   ========================================================= */
 const NAV = [
   { id: 'home', label: 'Учить', icon: 'home' },
   { id: 'words', label: 'Слова', icon: 'book' },
@@ -904,9 +882,6 @@ function weekDots() {
   }).join('')}</div>`;
 }
 
-/* =========================================================
-   HOME
-   ========================================================= */
 function renderHome() {
   const left = Math.max(0, S.goal - S.xp);
   const weak = WORDS.filter((w) => w.weak).length;
@@ -946,9 +921,6 @@ function renderHome() {
   <div class="unit locked">${icon('lock')}<div><b>Раздел 3 · Путешествия</b><div class="small">Откроется после проверки раздела 2</div></div></div>`;
 }
 
-/* =========================================================
-   WORDS
-   ========================================================= */
 const FILTERS = [
   { id: 'all', label: 'Все', f: () => true },
   { id: 'weak', label: 'Путаются', f: (w) => w.weak },
@@ -1016,9 +988,6 @@ function wordSheet(id) {
   <div class="sheet-actions"><button class="btn" data-act="startLesson">${icon('dumbbell')} Тренировать</button></div>`;
 }
 
-/* =========================================================
-   ADD
-   ========================================================= */
 function renderAdd() {
   const tabs = [['word', 'Слово', 'plus'], ['text', 'Из текста', 'doc'], ['decks', 'Подборки', 'layers']];
   return `
@@ -1107,9 +1076,6 @@ function addDecksTab() {
     <button class="btn sm ghost" data-act="deck" data-v="${t}">Добавить</button></section>`).join('')}</div>`;
 }
 
-/* =========================================================
-   PROGRESS
-   ========================================================= */
 function renderProgress() {
   const week = [...WEEK_XP, S.xp];
   const sum = week.reduce((a, b) => a + b, 0);
@@ -1159,9 +1125,6 @@ function renderProgress() {
 }
 function badge(ic, t, d, ok) { return `<div class="badge ${ok ? '' : 'lock'}"><div class="b-ic">${icon(ic, ic === 'flame' || ic === 'star' ? 'fill' : '')}</div><b>${t}</b><span>${d}</span></div>`; }
 
-/* =========================================================
-   PROFILE
-   ========================================================= */
 function renderProfile() {
   return `
   <div class="prof-h"><div class="avatar">Д</div><div><h1>${S.name}</h1><p class="muted">Учит английский с марта 2026</p></div></div>
@@ -1195,9 +1158,6 @@ function renderProfile() {
   </section>`;
 }
 
-/* =========================================================
-   WELCOME + ONBOARDING
-   ========================================================= */
 function renderWelcome() {
   const d = S.demo;
   const chips = ['negotiate', 'postpone', 'deliver'];
@@ -1253,9 +1213,6 @@ function renderOnboarding() {
   </div>`;
 }
 
-/* =========================================================
-   LESSON
-   ========================================================= */
 function startLesson(from = 0) {
   R = null;
   L = {
@@ -1455,9 +1412,6 @@ function fakeResult() {
     { id: 'postpone', before: 2, after: 3 }, { id: 'workload', before: 2, after: 3 }] };
 }
 
-/* =========================================================
-   SUMMARY
-   ========================================================= */
 function renderSummary() {
   const r = R;
   const colors = ['#f2b705', '#52b788', '#2f80ed', '#ff8a00', '#d64541', '#8a47d6'];
@@ -1493,9 +1447,6 @@ function renderSummary() {
   </div>`;
 }
 
-/* =========================================================
-   PROTOTYPE NAV
-   ========================================================= */
 function renderProto(r) {
   const items = [
     ['welcome', 'Лендинг + демо'], ['onboarding', 'Онбординг'], ['home', 'Главная · путь'],
@@ -1509,9 +1460,6 @@ function renderProto(r) {
     <button class="proto-btn" data-act="proto">${icon('grid')} Экраны</button>`;
 }
 
-/* =========================================================
-   EVENTS
-   ========================================================= */
 const ACT = {
   startLesson() { L = null; closeSheet(); go('lesson'); },
   node(v) {

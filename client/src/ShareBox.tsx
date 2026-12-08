@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api } from "./api";
 import { useT } from "./i18n";
 
@@ -19,7 +19,13 @@ export function ShareBox() {
       setUrl(next);
       return next;
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("share.error"));
+      let message: string;
+      if (err instanceof Error) {
+        message = err.message;
+      } else {
+        message = t("share.error");
+      }
+      setError(message);
       return "";
     } finally {
       setBusy(false);
@@ -27,8 +33,13 @@ export function ShareBox() {
   }
 
   async function copy() {
-    const next = url || (await ensure());
-    if (!next) return;
+    let next = url;
+    if (next === "") {
+      next = await ensure();
+    }
+    if (next === "") {
+      return;
+    }
     try {
       await navigator.clipboard.writeText(next);
       setCopied(true);
@@ -37,20 +48,41 @@ export function ShareBox() {
     }
   }
 
+  let urlInput: ReactNode = null;
+  let rotateButton: ReactNode = null;
+  if (url !== "") {
+    urlInput = <input readOnly value={url} onFocus={(event) => event.target.select()} />;
+    rotateButton = (
+      <button type="button" disabled={busy} onClick={() => void ensure(true)}>
+        {t("share.rotate")}
+      </button>
+    );
+  }
+
+  let errorNotice: ReactNode = null;
+  if (error !== "") {
+    errorNotice = <p className="error">{error}</p>;
+  }
+
+  let copyLabel: string;
+  if (busy === true) {
+    copyLabel = t("share.creating");
+  } else if (copied === true) {
+    copyLabel = t("share.copied");
+  } else {
+    copyLabel = t("share.copy");
+  }
+
   return (
     <div className="share-box">
       <p className="muted">{t("share.hint")}</p>
-      {url ? <input readOnly value={url} onFocus={(event) => event.target.select()} /> : null}
-      {error ? <p className="error">{error}</p> : null}
+      {urlInput}
+      {errorNotice}
       <div className="form-actions">
         <button className="primary" type="button" disabled={busy} onClick={() => void copy()}>
-          {busy ? t("share.creating") : copied ? t("share.copied") : t("share.copy")}
+          {copyLabel}
         </button>
-        {url ? (
-          <button type="button" disabled={busy} onClick={() => void ensure(true)}>
-            {t("share.rotate")}
-          </button>
-        ) : null}
+        {rotateButton}
       </div>
     </div>
   );

@@ -1,13 +1,20 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 export function CourseFlag({ code, size = 40 }: { code?: string; size?: number }) {
+  let flag: ReactNode;
+  if (code === "pl") {
+    flag = <PolandFlag />;
+  } else {
+    flag = <UkFlag />;
+  }
+
   return (
     <span
       className="course-flag-img"
       style={{ width: size, height: size }}
       aria-hidden
     >
-      {code === "pl" ? <PolandFlag /> : <UkFlag />}
+      {flag}
     </span>
   );
 }

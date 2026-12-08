@@ -26,7 +26,6 @@ export type Exercise = {
 
 export const PRIMARY_PRACTICE_MODE: PracticeMode = "lesson";
 
-/** Shown below the main gap-fill entry on the practice picker. */
 export const SECONDARY_PRACTICE_MODES: PracticeMode[] = [
   "flashcard",
   "choice",
@@ -101,7 +100,6 @@ const FALLBACK_DISTRACTORS: Record<string, string[]> = {
 
 const MIX_ORDER: ExerciseType[] = ["gap", "gap", "translation", "choice", "gap", "listen", "flashcard"];
 
-/** Daily lesson is gap-fill only — the 10 basic tasks. */
 export function isDailyLessonMode(mode: PracticeMode | null | undefined) {
   return mode === "lesson" || mode === "gap";
 }
@@ -165,7 +163,6 @@ export function classifyAnswer(input: string, expected: string): AnswerMatch {
   return "no";
 }
 
-/** Progressive hint: `level` letters revealed, at least one letter stays hidden. */
 export function wordHintPrefix(word: string, level = 1) {
   const letters = [...word.trim()];
   if (letters.length < 2 || level <= 0) return "";
@@ -252,7 +249,6 @@ export function buildSession(
 ): Exercise[] {
   const exercises = due
     .map((word, index) => {
-      // Daily basics: only insert-the-word-in-a-sentence (gap).
       if (mode === "lesson" || mode === "gap") {
         return buildExercise("gap", word, library);
       }

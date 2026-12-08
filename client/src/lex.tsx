@@ -13,11 +13,13 @@ export function readMascotOpen() {
 }
 
 export function writeMascotOpen(open: boolean) {
-  try {
-    localStorage.setItem(MASCOT_KEY, open ? "1" : "0");
-  } catch {
-    /* ignore private-mode storage */
+  let stored = "0";
+  if (open === true) {
+    stored = "1";
   }
+  try {
+    localStorage.setItem(MASCOT_KEY, stored);
+  } catch {}
 }
 
 export function useLexOpen() {
@@ -45,7 +47,7 @@ export function LexBubble({
   children?: ReactNode;
 }) {
   const { t } = useT();
-  if (!open) {
+  if (open === false) {
     return (
       <button type="button" className="mascot-chip" onClick={() => onOpen(true)}>
         <Mascot mood={mood} size={48} />

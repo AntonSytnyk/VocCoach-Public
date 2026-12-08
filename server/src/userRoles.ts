@@ -23,7 +23,6 @@ export function userRoleFlags(row: {
   };
 }
 
-/** Legacy single role for the `users.role` text column. */
 export function legacyRoleColumn(flags: UserRoleFlags): UserRole {
   if (flags.isAdmin) return "admin";
   if (flags.isTeacher) return "teacher";

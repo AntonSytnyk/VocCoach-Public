@@ -25,6 +25,82 @@ export default function Layout() {
     { to: "/profile", label: t("nav.profile") },
   ];
 
+  let topbarStatsContent: ReactNode = null;
+  let profileSwitch: ReactNode = null;
+  if (current !== null) {
+    topbarStatsContent = (
+      <>
+        <NavLink to="/courses" className="topbar-pill">
+          <CourseFlag code={current.courseCode} size={26} />
+          <span>{current.level}</span>
+        </NavLink>
+        <NavLink to="/progress" className="topbar-pill topbar-pill--fire">
+          <span aria-hidden="true">🔥</span>
+          <span>{current.streak}</span>
+        </NavLink>
+        <NavLink to="/progress" className="topbar-pill topbar-pill--xp">
+          <span aria-hidden="true">⚡</span>
+          <span>
+            {current.practiceToday}/{current.dailyGoal}
+          </span>
+        </NavLink>
+      </>
+    );
+    profileSwitch = (
+      <label className="profile-switch">
+        <Avatar profile={current} />
+        <select
+          value={current.id}
+          onChange={(event) => select(Number(event.target.value))}
+          aria-label={t("nav.switchProfile")}
+        >
+          {profiles.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {profile.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  let loadingNode: ReactNode = null;
+  if (ready === false) {
+    loadingNode = <p className="muted">{t("common.loading")}</p>;
+  }
+
+  let errorNode: ReactNode = null;
+  if (error !== "") {
+    let errorMessage = error;
+    if (error === "NETWORK") {
+      errorMessage = t("common.loadError");
+    }
+    errorNode = (
+      <div className="card empty">
+        <p>{errorMessage}</p>
+        <button className="primary" type="button" onClick={() => void refresh()}>
+          {t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  let outletNode: ReactNode = null;
+  if (ready === true && error === "") {
+    let profileKeyPart: number | string = "none";
+    let courseKeyPart = "en";
+    if (current !== null) {
+      profileKeyPart = current.id;
+      courseKeyPart = current.courseCode;
+    }
+    outletNode = <Outlet key={`${profileKeyPart}-${courseKeyPart}`} />;
+  }
+
+  let tourButtonNode: ReactNode = null;
+  if (user !== null) {
+    tourButtonNode = <TourButton variant="float" />;
+  }
+
   return (
     <div className="app-shell">
       <DesktopSidebar />
@@ -34,79 +110,43 @@ export default function Layout() {
             <Link to="/" className="brand brand--mobile" aria-label={t("nav.dashboard")}>
               Vocabulary <span>Coach</span>
             </Link>
-            <div className="topbar-stats">
-              {current ? (
-                <NavLink to="/courses" className="topbar-pill">
-                  <CourseFlag code={current.courseCode} size={26} />
-                  <span>{current.level}</span>
-                </NavLink>
-              ) : null}
-              {current ? (
-                <NavLink to="/progress" className="topbar-pill topbar-pill--fire">
-                  <span aria-hidden="true">🔥</span>
-                  <span>{current.streak}</span>
-                </NavLink>
-              ) : null}
-              {current ? (
-                <NavLink to="/progress" className="topbar-pill topbar-pill--xp">
-                  <span aria-hidden="true">⚡</span>
-                  <span>
-                    {current.practiceToday}/{current.dailyGoal}
-                  </span>
-                </NavLink>
-              ) : null}
-            </div>
-            <div className="header-tools header-tools--mobile">
-              {current ? (
-                <label className="profile-switch">
-                  <Avatar profile={current} />
-                  <select
-                    value={current.id}
-                    onChange={(event) => select(Number(event.target.value))}
-                    aria-label={t("nav.switchProfile")}
-                  >
-                    {profiles.map((profile) => (
-                      <option key={profile.id} value={profile.id}>
-                        {profile.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-            </div>
+            <div className="topbar-stats">{topbarStatsContent}</div>
+            <div className="header-tools header-tools--mobile">{profileSwitch}</div>
           </div>
           <ScrollNav>
-            {links.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end ?? link.to === "/"}
-                className={({ isActive }) => (isActive ? "active" : undefined)}
-              >
-                {link.label}
-              </NavLink>
-            ))}
+            {links.map((link) => {
+              let isEnd = link.to === "/";
+              if (link.end !== undefined) {
+                isEnd = link.end;
+              }
+              return (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={isEnd}
+                  className={({ isActive }) => {
+                    if (isActive === true) {
+                      return "active";
+                    }
+                    return undefined;
+                  }}
+                >
+                  {link.label}
+                </NavLink>
+              );
+            })}
           </ScrollNav>
         </header>
         <main className="app-main app-main--fill">
-          {!ready ? <p className="muted">{t("common.loading")}</p> : null}
-          {error ? (
-            <div className="card empty">
-              <p>{error === "NETWORK" ? t("common.loadError") : error}</p>
-              <button className="primary" type="button" onClick={() => void refresh()}>
-                {t("common.retry")}
-              </button>
-            </div>
-          ) : null}
-          {ready && !error ? (
-            <Outlet key={`${current?.id ?? "none"}-${current?.courseCode ?? "en"}`} />
-          ) : null}
+          {loadingNode}
+          {errorNode}
+          {outletNode}
         </main>
       </div>
       <DayRail />
       <MobileDock />
       <ScrollDownHint />
-      {user ? <TourButton variant="float" /> : null}
+      {tourButtonNode}
       <Walkthrough />
     </div>
   );
@@ -119,7 +159,9 @@ function ScrollNav({ children }: { children: ReactNode }) {
 
   function update() {
     const el = ref.current;
-    if (!el) return;
+    if (el === null) {
+      return;
+    }
     setMore({
       left: el.scrollLeft > 8,
       right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8,
@@ -129,7 +171,9 @@ function ScrollNav({ children }: { children: ReactNode }) {
   useEffect(() => {
     update();
     const el = ref.current;
-    if (!el) return;
+    if (el === null) {
+      return;
+    }
     el.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     return () => {
@@ -139,32 +183,52 @@ function ScrollNav({ children }: { children: ReactNode }) {
   }, [children]);
 
   function nudge(dir: -1 | 1) {
-    ref.current?.scrollBy({ left: dir * 140, behavior: "smooth" });
+    if (ref.current !== null) {
+      ref.current.scrollBy({ left: dir * 140, behavior: "smooth" });
+    }
+  }
+
+  let navWrapClass = "nav-wrap nav-wrap--header";
+  if (more.left === true) {
+    navWrapClass += " has-left";
+  }
+  if (more.right === true) {
+    navWrapClass += " has-right";
+  }
+
+  let prevButton: ReactNode = null;
+  if (more.left === true) {
+    prevButton = (
+      <button
+        type="button"
+        className="nav-more"
+        aria-label={t("nav.morePrev")}
+        onClick={() => nudge(-1)}
+      >
+        ‹
+      </button>
+    );
+  }
+
+  let nextButton: ReactNode = null;
+  if (more.right === true) {
+    nextButton = (
+      <button
+        type="button"
+        className="nav-more"
+        aria-label={t("nav.moreNext")}
+        onClick={() => nudge(1)}
+      >
+        ›
+      </button>
+    );
   }
 
   return (
-    <div className={`nav-wrap nav-wrap--header${more.left ? " has-left" : ""}${more.right ? " has-right" : ""}`}>
-      {more.left ? (
-        <button
-          type="button"
-          className="nav-more"
-          aria-label={t("nav.morePrev")}
-          onClick={() => nudge(-1)}
-        >
-          ‹
-        </button>
-      ) : null}
+    <div className={navWrapClass}>
+      {prevButton}
       <nav ref={ref}>{children}</nav>
-      {more.right ? (
-        <button
-          type="button"
-          className="nav-more"
-          aria-label={t("nav.moreNext")}
-          onClick={() => nudge(1)}
-        >
-          ›
-        </button>
-      ) : null}
+      {nextButton}
     </div>
   );
 }

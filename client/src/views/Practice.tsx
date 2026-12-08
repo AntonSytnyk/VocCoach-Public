@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useT } from "../i18n";
@@ -35,16 +35,24 @@ type SessionSummary = {
 };
 
 async function loadDue(mode: PracticeMode): Promise<Word[]> {
-  if (mode === "weak") return api.getWeakWords();
+  if (mode === "weak") {
+    return api.getWeakWords();
+  }
   return api.getDueWords();
+}
+
+function parsePracticeMode(value: string | null): PracticeMode | null {
+  if (isPracticeMode(value) === true) {
+    return value;
+  }
+  return null;
 }
 
 export default function Practice() {
   const { t } = useT();
   const { current, refresh } = useProfile();
   const [params, setParams] = useSearchParams();
-  const modeParam = params.get("mode");
-  const mode = isPracticeMode(modeParam) ? modeParam : null;
+  const mode = parsePracticeMode(params.get("mode"));
 
   const [active, setActive] = useState<Exercise[] | null>(null);
   const [retries, setRetries] = useState<Exercise[]>([]);
@@ -77,9 +85,13 @@ export default function Practice() {
   const quotaRef = useRef<{ goal: number; startToday: number } | null>(null);
 
   const queue = active;
+  let currentId: number | undefined = undefined;
+  if (current !== null) {
+    currentId = current.id;
+  }
 
   useEffect(() => {
-    if (!mode) {
+    if (mode === null) {
       setActive(null);
       setGoalDone(false);
       return;
@@ -96,16 +108,20 @@ export default function Practice() {
     quotaRef.current = null;
     resetCard();
 
-    // Wait for the profile so the daily quota is real (avoids starting at 11/10).
-    if (isDailyLessonMode(mode) && !current) {
+    const dailyLesson = isDailyLessonMode(mode);
+    if (dailyLesson === true && current === null) {
       return;
     }
 
-    const goal = current?.dailyGoal ?? 10;
-    const startToday = current?.practiceToday ?? 0;
+    let goal = 10;
+    let startToday = 0;
+    if (current !== null) {
+      goal = current.dailyGoal;
+      startToday = current.practiceToday;
+    }
     const remaining = remainingDailyQuota(startToday, goal);
 
-    if (isDailyLessonMode(mode) && remaining === 0) {
+    if (dailyLesson === true && remaining === 0) {
       setActive([]);
       setGoalDone(true);
       return;
@@ -114,10 +130,16 @@ export default function Practice() {
     Promise.all([loadDue(mode), api.getWords()])
       .then(([due, words]) => {
         setLibrary(words);
-        const session = buildSession(mode === "weak" ? "mixed" : mode, due, words, {
-          limit: isDailyLessonMode(mode) ? remaining : undefined,
-        });
-        if (isDailyLessonMode(mode)) {
+        let sessionMode: PracticeMode = mode;
+        if (mode === "weak") {
+          sessionMode = "mixed";
+        }
+        let limit: number | undefined = undefined;
+        if (dailyLesson === true) {
+          limit = remaining;
+        }
+        const session = buildSession(sessionMode, due, words, { limit });
+        if (dailyLesson === true) {
           quotaRef.current = { goal, startToday };
         }
         setActive(session);
@@ -135,8 +157,7 @@ export default function Practice() {
         }
       })
       .catch((err: Error) => setError(err.message));
-    // Depend on profile id (not practiceToday) so a mid-session count bump does not rebuild the queue.
-  }, [mode, current?.id]);
+  }, [mode, currentId]);
 
   function start(next: PracticeMode) {
     setParams({ mode: next });
@@ -155,72 +176,118 @@ export default function Practice() {
   }
 
   function checkAnswer(answer: string) {
-    if (!queue?.length || checked) return;
+    if (queue === null || queue.length === 0 || checked === true) {
+      return;
+    }
     setGaveUp(false);
     setChecked(true);
     setAnswerMatch(classifyAnswer(answer, expectedExerciseAnswer(queue[0])));
   }
 
   function applyHint() {
-    if (!queue?.length || checked) return;
+    if (queue === null || queue.length === 0 || checked === true) {
+      return;
+    }
     const word = expectedExerciseAnswer(queue[0]);
     const nextLevel = hintLevel + 1;
     const prefix = wordHintPrefix(word, nextLevel);
-    if (!prefix) return;
+    if (prefix === "") {
+      return;
+    }
     setHintLevel(nextLevel);
     setDraft(prefix);
   }
 
   function giveUp() {
-    if (!queue?.length || checked) return;
+    if (queue === null || queue.length === 0 || checked === true) {
+      return;
+    }
     setGaveUp(true);
     setChecked(true);
     setAnswerMatch("no");
   }
 
   async function addUnknown(lemma: string) {
-    if (!queue?.length || savingLemma || vocabHasNow(lemma)) return;
+    if (queue === null || queue.length === 0 || savingLemma !== "" || vocabHasNow(lemma) === true) {
+      return;
+    }
     const target = queue[0].word;
     const same = normalizeSearch(lemma) === normalizeSearch(target.word);
     setSavingLemma(lemma);
     setAddError("");
     try {
-      let translation = same ? target.translation : "";
-      let definition = same ? target.definition : "";
-      let example = same ? target.example : "";
+      let translation = "";
+      let definition = "";
+      let example = "";
       let level = target.level;
-      let topic = same ? target.topic : "";
-      let notes = same ? target.notes : "";
-      let ipa = same ? target.ipa : "";
-      if (!same) {
+      let topic = "";
+      let notes = "";
+      let ipa = "";
+      if (same === true) {
+        translation = target.translation;
+        definition = target.definition;
+        example = target.example;
+        topic = target.topic;
+        notes = target.notes;
+        ipa = target.ipa;
+      } else {
         try {
-          const context = await api.enrichWord({ word: lemma, level: current?.level ?? target.level });
-          translation = context.translation || translation;
-          definition = context.definition || definition;
-          example = context.example || example;
-          level = context.level || level;
-          topic = context.topic || topic;
-          notes = context.notes || notes;
-          ipa = context.ipa || ipa;
-        } catch {
-          /* keep a bare card if enrich fails */
+          let enrichLevel = target.level;
+          if (current !== null) {
+            enrichLevel = current.level;
+          }
+          const context = await api.enrichWord({ word: lemma, level: enrichLevel });
+          if (context.translation !== "") {
+            translation = context.translation;
+          }
+          if (context.definition !== "") {
+            definition = context.definition;
+          }
+          if (context.example !== "") {
+            example = context.example;
+          }
+          const enrichedLevel: string | null | undefined = context.level;
+          if (enrichedLevel !== undefined && enrichedLevel !== null && enrichedLevel !== "") {
+            level = context.level;
+          }
+          if (context.topic !== "") {
+            topic = context.topic;
+          }
+          if (context.notes !== "") {
+            notes = context.notes;
+          }
+          if (context.ipa !== "") {
+            ipa = context.ipa;
+          }
+        } catch {}
+      }
+      let wordValue = lemma;
+      let source = "Practice";
+      if (same === true) {
+        wordValue = target.word;
+        if (target.source !== "") {
+          source = target.source;
         }
       }
       const created = await api.createWord({
-        word: same ? target.word : lemma,
+        word: wordValue,
         translation,
         definition,
         example,
         level,
         topic,
-        source: same ? target.source || "Practice" : "Practice",
+        source,
         notes,
         ipa,
       });
       setLibrary((words) => [...words, created]);
       await refresh();
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : t("practice.addError"));
+      if (err instanceof Error) {
+        setAddError(err.message);
+      } else {
+        setAddError(t("practice.addError"));
+      }
     } finally {
       setSavingLemma("");
     }
@@ -231,14 +298,25 @@ export default function Practice() {
   }
 
   async function finishCard(rating: Rating) {
-    if (!queue?.length || busy) return;
+    if (queue === null || queue.length === 0 || busy === true) {
+      return;
+    }
     const current = queue[0];
     setBusy(true);
     try {
+      let answer = "";
+      let correct: boolean | undefined = undefined;
+      if (current.type !== "flashcard") {
+        if (picked !== null && picked !== "") {
+          answer = picked;
+        } else {
+          answer = draft;
+        }
+        correct = answerMatch === "exact" || answerMatch === "typo";
+      }
       const updated = await api.reviewWord(current.word.id, rating, {
-        answer: current.type === "flashcard" ? "" : picked || draft,
-        correct:
-          current.type === "flashcard" ? undefined : answerMatch === "exact" || answerMatch === "typo",
+        answer,
+        correct,
         exerciseType: current.type,
         prompt: current.prompt,
         contextId: current.contextId,
@@ -261,13 +339,17 @@ export default function Practice() {
 
       const quota = quotaRef.current;
       const hitDailyGoal =
-        isDailyLessonMode(mode) &&
-        quota != null &&
+        isDailyLessonMode(mode) === true &&
+        quota !== null &&
         quota.startToday + reviewsInSessionRef.current >= quota.goal;
 
-      const rest = hitDailyGoal ? [] : queue.slice(1);
-      let retryQueue = hitDailyGoal ? [] : retries;
-      if (!hitDailyGoal && rating === "Again") {
+      let rest: Exercise[] = [];
+      let retryQueue: Exercise[] = [];
+      if (hitDailyGoal === false) {
+        rest = queue.slice(1);
+        retryQueue = retries;
+      }
+      if (hitDailyGoal === false && rating === "Again") {
         retryQueue = [...retries, { ...current, word: updated }];
       } else if (rating !== "Again") {
         setCompletedSteps((n) => n + 1);
@@ -279,7 +361,9 @@ export default function Practice() {
           setRetries([]);
         } else {
           setActive([]);
-          if (hitDailyGoal) setGoalDone(true);
+          if (hitDailyGoal === true) {
+            setGoalDone(true);
+          }
           const done: SessionSummary = {
             xp: nextStats.xp,
             correct: nextStats.correct,
@@ -303,30 +387,38 @@ export default function Practice() {
       }
       resetCard();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save review");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Could not save review");
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  if (!mode) {
+  if (mode === null) {
     return <ModePicker onStart={start} />;
   }
 
-  if (error) {
+  if (error !== "") {
     return <div className="card empty">{error}</div>;
   }
 
-  if (!queue) {
+  if (queue === null) {
     return <p className="muted">{t("common.loading")}</p>;
   }
 
-  if (summary) {
+  if (summary !== null) {
     const minutes = Math.max(1, Math.round(summary.durationMs / 60_000));
-    const accuracy =
-      summary.correct + summary.again > 0
-        ? Math.round((summary.correct / (summary.correct + summary.again)) * 100)
-        : 100;
+    let accuracy = 100;
+    if (summary.correct + summary.again > 0) {
+      accuracy = Math.round((summary.correct / (summary.correct + summary.again)) * 100);
+    }
+    let streakSuffix = "";
+    if (sessionStats.bestStreak > 1) {
+      streakSuffix = ` · ${t("practice.summaryStreak", { n: sessionStats.bestStreak })}`;
+    }
     return (
       <div className="card practice-summary">
         <div className="eyebrow">{t("practice.summaryEyebrow")}</div>
@@ -347,9 +439,7 @@ export default function Practice() {
         </div>
         <p className="muted">
           {t("practice.summaryCards", { n: summary.correct, total: summary.total })}
-          {sessionStats.bestStreak > 1
-            ? ` · ${t("practice.summaryStreak", { n: sessionStats.bestStreak })}`
-            : ""}
+          {streakSuffix}
         </p>
         <div className="form-actions">
           <Link className="button primary" to="/">
@@ -363,8 +453,15 @@ export default function Practice() {
     );
   }
 
-  if (!queue.length) {
-    if (goalDone || (isDailyLessonMode(mode) && (current?.practiceToday ?? 0) >= (current?.dailyGoal ?? 10))) {
+  if (queue.length === 0) {
+    let practiceToday = 0;
+    let dailyGoal = 10;
+    if (current !== null) {
+      practiceToday = current.practiceToday;
+      dailyGoal = current.dailyGoal;
+    }
+    const dailyGoalReached = isDailyLessonMode(mode) === true && practiceToday >= dailyGoal;
+    if (goalDone === true || dailyGoalReached === true) {
       return (
         <>
           <LexBubble
@@ -396,12 +493,25 @@ export default function Practice() {
       );
     }
 
-    const emptyLine =
-      mode === "weak"
-        ? t("practice.lexEmptyWeak")
-        : isDailyLessonMode(mode)
-          ? t("practice.lexEmptyGap")
-          : t("practice.lexEmptyDeck");
+    let emptyLine = t("practice.lexEmptyDeck");
+    let emptyTitle = t("practice.noWords");
+    let emptyHint = t("practice.noWordsHint");
+    let emptyActionTo = "/words/new";
+    let emptyActionLabel = t("word.addTitle");
+
+    if (mode === "weak") {
+      emptyLine = t("practice.lexEmptyWeak");
+      emptyTitle = t("practice.noWeak");
+      emptyHint = t("practice.noWeakHint");
+      emptyActionTo = "/mistakes";
+      emptyActionLabel = t("nav.mistakes");
+    } else if (isDailyLessonMode(mode) === true) {
+      emptyLine = t("practice.lexEmptyGap");
+      emptyTitle = t("practice.noGap");
+      emptyHint = t("practice.noGapHint");
+    } else if (mode === "translation") {
+      emptyTitle = t("practice.noTranslation");
+    }
 
     return (
       <>
@@ -413,31 +523,17 @@ export default function Practice() {
           className="mascot-practice"
         >
           <div className="mascot-actions">
-            <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
-              {mode === "weak" ? t("nav.mistakes") : t("word.addTitle")}
+            <Link className="button primary" to={emptyActionTo}>
+              {emptyActionLabel}
             </Link>
           </div>
         </LexBubble>
         <div className="card empty">
-          <h2>
-            {mode === "weak"
-              ? t("practice.noWeak")
-              : isDailyLessonMode(mode)
-                ? t("practice.noGap")
-                : mode === "translation"
-                  ? t("practice.noTranslation")
-                  : t("practice.noWords")}
-          </h2>
-          <p className="muted">
-            {mode === "weak"
-              ? t("practice.noWeakHint")
-              : isDailyLessonMode(mode)
-                ? t("practice.noGapHint")
-                : t("practice.noWordsHint")}
-          </p>
+          <h2>{emptyTitle}</h2>
+          <p className="muted">{emptyHint}</p>
           <div className="form-actions" style={{ justifyContent: "center" }}>
-            <Link className="button primary" to={mode === "weak" ? "/mistakes" : "/words/new"}>
-              {mode === "weak" ? t("nav.mistakes") : t("word.addTitle")}
+            <Link className="button primary" to={emptyActionTo}>
+              {emptyActionLabel}
             </Link>
             <button type="button" onClick={() => setParams({})}>
               {t("practice.exercises")}
@@ -450,8 +546,32 @@ export default function Practice() {
 
   const exercise = queue[0];
   const title = t(`practice.${exercise.type}`);
-  const progressPct = planTotal ? Math.min(100, Math.round((completedSteps / planTotal) * 100)) : 0;
-  const showAnswer = exercise.type === "flashcard" ? revealed : checked;
+  let progressPct = 0;
+  if (planTotal > 0) {
+    progressPct = Math.min(100, Math.round((completedSteps / planTotal) * 100));
+  }
+  let showAnswer = checked;
+  if (exercise.type === "flashcard") {
+    showAnswer = revealed;
+  }
+
+  let streakLabel: string | null = null;
+  if (sessionStats.streak > 0) {
+    streakLabel = t("practice.inARow", { n: sessionStats.streak });
+  }
+  let todayLabel = "";
+  if (current !== null) {
+    todayLabel = ` · ${t("practice.todayCount", { today: current.practiceToday, goal: current.dailyGoal })}`;
+  }
+  let addErrorNode: ReactNode = null;
+  if (addError !== "") {
+    addErrorNode = <p className="error">{addError}</p>;
+  }
+  let candidateWords: string[] = [exercise.word.word];
+  if (exercise.choices !== undefined) {
+    candidateWords = [exercise.word.word, ...exercise.choices];
+  }
+  const unknownWords = unknownLemmas(candidateWords, library);
 
   return (
     <div className="practice-session">
@@ -460,16 +580,14 @@ export default function Practice() {
           {t("practice.exercises")}
         </button>
         <span className="muted small">
-          {sessionStats.streak > 0 ? t("practice.inARow", { n: sessionStats.streak }) : null}
-          {current
-            ? ` · ${t("practice.todayCount", { today: current.practiceToday, goal: current.dailyGoal })}`
-            : ""}
+          {streakLabel}
+          {todayLabel}
         </span>
       </div>
       <div className="practice-progress" aria-hidden="true">
         <div style={{ width: `${progressPct}%` }} />
       </div>
-      {addError ? <p className="error">{addError}</p> : null}
+      {addErrorNode}
       <ExerciseCard
         key={`${exercise.word.id}-${exercise.type}-${completedSteps}`}
         exercise={exercise}
@@ -482,7 +600,7 @@ export default function Practice() {
         gaveUp={gaveUp}
         busy={busy}
         hintLevel={hintLevel}
-        unknownWords={unknownLemmas([exercise.word.word, ...(exercise.choices ?? [])], library)}
+        unknownWords={unknownWords}
         savingLemma={savingLemma}
         onReveal={() => setRevealed(true)}
         onDraft={setDraft}
@@ -508,7 +626,9 @@ export default function Practice() {
         busy={busy}
         onCheck={() => checkAnswer(draft)}
         onContinue={() => {
-          if (!answerMatch) return;
+          if (answerMatch === null) {
+            return;
+          }
           void finishCard(autoRatingForCheckedAnswer(answerMatch, hintLevel, gaveUp));
         }}
         onTooEasy={() => void finishCard("Easy")}
@@ -538,40 +658,65 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
       });
   }, []);
 
-  const today = current?.practiceToday ?? 0;
-  const goal = current?.dailyGoal ?? 0;
+  let today = 0;
+  let goal = 0;
+  if (current !== null) {
+    today = current.practiceToday;
+    goal = current.dailyGoal;
+  }
+  let weakCount = 0;
+  if (weak !== null) {
+    weakCount = weak;
+  }
+  let dueCount = 0;
+  if (due !== null) {
+    dueCount = due;
+  }
+
   let mood: MascotMood = "idle";
   let line = t("practice.lexChoose");
   let action: { label: string; run: () => void } | null = null;
 
   const dailyDone = goal > 0 && today >= goal;
 
-  if (dailyDone) {
+  if (dailyDone === true) {
     mood = "cheer";
     line = t("practice.lexGoal");
     action = null;
-  } else if ((weak ?? 0) > 0) {
+  } else if (weakCount > 0) {
     mood = "think";
-    line = t("practice.lexWeak", { n: weak ?? 0 });
+    line = t("practice.lexWeak", { n: weakCount });
     action = { label: t("practice.lexStartWeak"), run: () => onStart("weak") };
-  } else if ((due ?? 0) > 0) {
+  } else if (dueCount > 0) {
     mood = "think";
-    line = t("practice.lexDue", { n: due ?? 0 });
+    line = t("practice.lexDue", { n: dueCount });
     action = { label: t("practice.lexStartLesson"), run: () => onStart(PRIMARY_PRACTICE_MODE) };
   } else if (due === 0 && weak === 0) {
     line = t("practice.lexQuiet");
   }
 
+  let actionNode: ReactNode = null;
+  if (action !== null) {
+    actionNode = (
+      <div className="mascot-actions">
+        <button className="primary" type="button" onClick={action.run}>
+          {action.label}
+        </button>
+      </div>
+    );
+  }
+
+  let dueBadgeNode: ReactNode = (
+    <span className="practice-hero__due practice-hero__due--empty" aria-hidden="true" />
+  );
+  if (due !== null && due > 0) {
+    dueBadgeNode = <span className="practice-hero__due">{t("practice.dueCount", { n: due })}</span>;
+  }
+
   return (
     <>
       <LexBubble mood={mood} line={line} open={open} onOpen={setOpen} className="mascot-practice">
-        {action ? (
-          <div className="mascot-actions">
-            <button className="primary" type="button" onClick={action.run}>
-              {action.label}
-            </button>
-          </div>
-        ) : null}
+        {actionNode}
       </LexBubble>
       <div className="practice-picker">
         <div className="eyebrow">{t("practice.eyebrow")}</div>
@@ -583,16 +728,14 @@ function ModePicker({ onStart }: { onStart: (mode: PracticeMode) => void }) {
           className="practice-hero"
           disabled={dailyDone}
           onClick={() => {
-            if (!dailyDone) onStart(PRIMARY_PRACTICE_MODE);
+            if (dailyDone === false) {
+              onStart(PRIMARY_PRACTICE_MODE);
+            }
           }}
         >
           <div className="practice-hero__top">
             <span className="practice-hero__badge">{t("practice.lessonFeatured")}</span>
-            {due !== null && due > 0 ? (
-              <span className="practice-hero__due">{t("practice.dueCount", { n: due })}</span>
-            ) : (
-              <span className="practice-hero__due practice-hero__due--empty" aria-hidden="true" />
-            )}
+            {dueBadgeNode}
           </div>
           <span className="practice-hero__gap" aria-hidden="true">
             <span />
@@ -664,143 +807,241 @@ function ExerciseCard({
 }) {
   const { t } = useT();
   const word = exercise.word;
-  const lang = t(word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
+  let courseNameKey = "courseName.en";
+  if (word.courseCode === "pl") {
+    courseNameKey = "courseName.pl";
+  }
+  const lang = t(courseNameKey);
   const promptLabel = t(exercise.promptLabel, { lang });
-  const showAnswer = exercise.type === "flashcard" ? revealed : checked;
+  let showAnswer = checked;
+  if (exercise.type === "flashcard") {
+    showAnswer = revealed;
+  }
   const correct = answerMatch === "exact" || answerMatch === "typo";
+
+  let flashcardNode: ReactNode = null;
+  if (exercise.type === "flashcard") {
+    let revealButtonNode: ReactNode = null;
+    if (revealed === false) {
+      revealButtonNode = (
+        <button className="primary" onClick={onReveal}>
+          {t("practice.reveal")}
+        </button>
+      );
+    }
+    flashcardNode = (
+      <>
+        <div className="word">{word.word}</div>
+        <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
+        <p className="muted">{promptLabel}</p>
+        {revealButtonNode}
+      </>
+    );
+  }
+
+  let choiceNode: ReactNode = null;
+  if (
+    exercise.type === "choice" ||
+    exercise.type === "wordBank" ||
+    exercise.type === "contextPick"
+  ) {
+    let promptNode: ReactNode = <div className="definition">{exercise.prompt}</div>;
+    if (exercise.type === "wordBank") {
+      promptNode = <p className="gap-text">{exercise.prompt}</p>;
+    } else if (exercise.type === "contextPick") {
+      promptNode = <div className="word">{exercise.prompt}</div>;
+    }
+
+    let formHintNode: ReactNode = null;
+    if (exercise.formHint === true) {
+      let formValue = word.word;
+      if (exercise.targetForm !== undefined && exercise.targetForm !== "") {
+        formValue = exercise.targetForm;
+      }
+      formHintNode = <p className="muted small">{t("practice.formHint", { form: formValue })}</p>;
+    }
+
+    let choiceButtonsNode: ReactNode = null;
+    if (exercise.choices !== undefined) {
+      choiceButtonsNode = exercise.choices.map((choice) => {
+        const isPicked = picked === choice;
+        let expected = word.word;
+        if (exercise.expectedAnswer !== undefined && exercise.expectedAnswer !== "") {
+          expected = exercise.expectedAnswer;
+        }
+        const isGold = answersMatch(choice, expected);
+        const classParts: string[] = ["choice-btn"];
+        if (checked === true && isGold === true) {
+          classParts.push("is-correct");
+        }
+        if (checked === true && isPicked === true && isGold === false) {
+          classParts.push("is-wrong");
+        }
+        const className = classParts.join(" ");
+        return (
+          <button
+            key={choice}
+            className={className}
+            disabled={checked}
+            onClick={() => onPick(choice)}
+          >
+            {choice}
+          </button>
+        );
+      });
+    }
+
+    let choiceHintsNode: ReactNode = null;
+    if (checked === false) {
+      choiceHintsNode = (
+        <HintActions
+          word={word.word}
+          draft={draft}
+          hintLevel={hintLevel}
+          onHint={onHint}
+          onGiveUp={onGiveUp}
+          hideSubmit
+        />
+      );
+    }
+
+    choiceNode = (
+      <>
+        <p className="muted">{promptLabel}</p>
+        {promptNode}
+        {formHintNode}
+        <div className="options">{choiceButtonsNode}</div>
+        {choiceHintsNode}
+      </>
+    );
+  }
+
+  let listenNode: ReactNode = null;
+  if (exercise.type === "listen" && checked === false) {
+    listenNode = (
+      <ListenPrompt
+        exercise={exercise}
+        draft={draft}
+        hintLevel={hintLevel}
+        onDraft={onDraft}
+        onCheck={onCheck}
+        onHint={onHint}
+        onGiveUp={onGiveUp}
+      />
+    );
+  }
+
+  let typePromptNode: ReactNode = null;
+  if (exercise.type === "translation" || exercise.type === "gap") {
+    typePromptNode = (
+      <TypePrompt
+        exercise={exercise}
+        draft={draft}
+        checked={checked}
+        hintLevel={hintLevel}
+        onDraft={onDraft}
+        onCheck={onCheck}
+        onHint={onHint}
+        onGiveUp={onGiveUp}
+      />
+    );
+  }
+
+  let definitionText = t("practice.noDefinition");
+  if (word.definition !== "") {
+    definitionText = word.definition;
+  }
+  let translationText = "—";
+  if (word.translation !== "") {
+    translationText = word.translation;
+  }
+
+  let nonFlashcardAnswerNode: ReactNode = null;
+  if (showAnswer === true && exercise.type !== "flashcard") {
+    let feedbackClass = "feedback bad";
+    if (correct === true) {
+      feedbackClass = "feedback ok";
+    }
+
+    let expectedWord = word.word;
+    if (exercise.expectedAnswer !== undefined && exercise.expectedAnswer !== "") {
+      expectedWord = exercise.expectedAnswer;
+    }
+
+    let givenAnswer = draft;
+    if (picked !== null && picked !== "") {
+      givenAnswer = picked;
+    }
+
+    let feedbackText = t("practice.theWord", { word: word.word });
+    if (answerMatch === "typo") {
+      feedbackText = t("practice.almostTypo", { word: expectedWord });
+    } else if (correct === true) {
+      feedbackText = t("practice.correct");
+    } else if (gaveUp === true) {
+      feedbackText = t("practice.theWord", { word: word.word });
+    } else if (givenAnswer !== "") {
+      feedbackText = t("practice.wrongWrote", { answer: givenAnswer, word: word.word });
+    }
+
+    let exampleText = t("practice.noExample");
+    let exampleSpeakNode: ReactNode = null;
+    if (word.example !== "") {
+      exampleText = word.example;
+      exampleSpeakNode = (
+        <SpeakButton
+          text={word.example}
+          courseCode={word.courseCode}
+          label={t("practice.listenExample")}
+        />
+      );
+    }
+
+    let addWordNode: ReactNode = null;
+    if (unknownWords.length > 0) {
+      addWordNode = <AddWordOffer words={unknownWords} saving={savingLemma} onAdd={onAddWord} />;
+    }
+
+    nonFlashcardAnswerNode = (
+      <>
+        <p className={feedbackClass}>{feedbackText}</p>
+        <div className="word">{word.word}</div>
+        <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
+        <div className="definition">{definitionText}</div>
+        <p>
+          <strong>{t("practice.translationLabel")}:</strong> {translationText}
+        </p>
+        <p>
+          <em>{exampleText}</em> {exampleSpeakNode}
+        </p>
+        {addWordNode}
+      </>
+    );
+  }
+
+  let flashcardAnswerNode: ReactNode = null;
+  if (showAnswer === true && exercise.type === "flashcard") {
+    flashcardAnswerNode = (
+      <>
+        <div className="definition">{definitionText}</div>
+        <p>
+          <strong>{t("practice.translationLabel")}:</strong> {translationText}
+        </p>
+      </>
+    );
+  }
 
   return (
     <div className="practice card practice-card">
       <div className="eyebrow">
         {title} · {word.level}
       </div>
-
-      {exercise.type === "flashcard" ? (
-        <>
-          <div className="word">{word.word}</div>
-          <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
-          <p className="muted">{promptLabel}</p>
-          {!revealed ? (
-            <button className="primary" onClick={onReveal}>
-              {t("practice.reveal")}
-            </button>
-          ) : null}
-        </>
-      ) : null}
-
-      {exercise.type === "choice" || exercise.type === "wordBank" || exercise.type === "contextPick" ? (
-        <>
-          <p className="muted">{promptLabel}</p>
-          {exercise.type === "wordBank" ? (
-            <p className="gap-text">{exercise.prompt}</p>
-          ) : exercise.type === "contextPick" ? (
-            <div className="word">{exercise.prompt}</div>
-          ) : (
-            <div className="definition">{exercise.prompt}</div>
-          )}
-          {exercise.formHint ? (
-            <p className="muted small">{t("practice.formHint", { form: exercise.targetForm || word.word })}</p>
-          ) : null}
-          <div className="options">
-            {exercise.choices?.map((choice) => {
-              const isPicked = picked === choice;
-              const expected = exercise.expectedAnswer || word.word;
-              const isGold = answersMatch(choice, expected);
-              const className = [
-                "choice-btn",
-                checked && isGold ? "is-correct" : "",
-                checked && isPicked && !isGold ? "is-wrong" : "",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              return (
-                <button
-                  key={choice}
-                  className={className}
-                  disabled={checked}
-                  onClick={() => onPick(choice)}
-                >
-                  {choice}
-                </button>
-              );
-            })}
-          </div>
-          {!checked ? (
-            <HintActions
-              word={word.word}
-              draft={draft}
-              hintLevel={hintLevel}
-              onHint={onHint}
-              onGiveUp={onGiveUp}
-              hideSubmit
-            />
-          ) : null}
-        </>
-      ) : null}
-
-      {exercise.type === "listen" && !checked ? (
-        <ListenPrompt
-          exercise={exercise}
-          draft={draft}
-          hintLevel={hintLevel}
-          onDraft={onDraft}
-          onCheck={onCheck}
-          onHint={onHint}
-          onGiveUp={onGiveUp}
-        />
-      ) : null}
-
-      {exercise.type === "translation" || exercise.type === "gap" ? (
-        <TypePrompt
-          exercise={exercise}
-          draft={draft}
-          checked={checked}
-          hintLevel={hintLevel}
-          onDraft={onDraft}
-          onCheck={onCheck}
-          onHint={onHint}
-          onGiveUp={onGiveUp}
-        />
-      ) : null}
-
-      {showAnswer && exercise.type !== "flashcard" ? (
-        <>
-          <p className={correct ? "feedback ok" : "feedback bad"}>
-            {answerMatch === "typo"
-              ? t("practice.almostTypo", { word: exercise.expectedAnswer || word.word })
-              : correct
-                ? t("practice.correct")
-                : gaveUp
-                  ? t("practice.theWord", { word: word.word })
-                  : picked || draft
-                    ? t("practice.wrongWrote", { answer: picked || draft, word: word.word })
-                    : t("practice.theWord", { word: word.word })}
-          </p>
-          <div className="word">{word.word}</div>
-          <Pronounce word={word.word} ipa={word.ipa} courseCode={word.courseCode} large />
-          <div className="definition">{word.definition || t("practice.noDefinition")}</div>
-          <p>
-            <strong>{t("practice.translationLabel")}:</strong> {word.translation || "—"}
-          </p>
-          <p>
-            <em>{word.example || t("practice.noExample")}</em>{" "}
-            {word.example ? (
-              <SpeakButton text={word.example} courseCode={word.courseCode} label={t("practice.listenExample")} />
-            ) : null}
-          </p>
-          {unknownWords.length ? (
-            <AddWordOffer words={unknownWords} saving={savingLemma} onAdd={onAddWord} />
-          ) : null}
-        </>
-      ) : null}
-      {showAnswer && exercise.type === "flashcard" ? (
-        <>
-          <div className="definition">{word.definition || t("practice.noDefinition")}</div>
-          <p>
-            <strong>{t("practice.translationLabel")}:</strong> {word.translation || "—"}
-          </p>
-        </>
-      ) : null}
+      {flashcardNode}
+      {choiceNode}
+      {listenNode}
+      {typePromptNode}
+      {nonFlashcardAnswerNode}
+      {flashcardAnswerNode}
     </div>
   );
 }
@@ -838,47 +1079,76 @@ function PracticeBottomBar({
 }) {
   const { t } = useT();
   const auto = exercise.type !== "flashcard";
-  const canCheck = auto && !checked && draft.trim().length > 0;
+  const canCheck = auto === true && checked === false && draft.trim().length > 0;
   const ok = answerMatch === "exact" || answerMatch === "typo";
 
+  let barClassName = "practice-bottom-bar";
+  if (showAnswer === true) {
+    if (ok === true) {
+      barClassName = "practice-bottom-bar is-ok";
+    } else {
+      barClassName = "practice-bottom-bar is-bad";
+    }
+  }
+
+  let flashRevealNode: ReactNode = null;
+  if (showAnswer === false && exercise.type === "flashcard" && revealed === false) {
+    flashRevealNode = (
+      <button type="button" className="primary" onClick={onReveal}>
+        {t("practice.reveal")}
+      </button>
+    );
+  }
+
+  let checkNode: ReactNode = null;
+  if (showAnswer === false && auto === true) {
+    checkNode = (
+      <button type="button" className="primary" disabled={canCheck === false} onClick={onCheck}>
+        {t("practice.check")}
+      </button>
+    );
+  }
+
+  let flashRatingNode: ReactNode = null;
+  if (showAnswer === true && exercise.type === "flashcard") {
+    flashRatingNode = (
+      <div className="practice-bottom-bar__row">
+        <button type="button" disabled={busy} onClick={() => onFlash("Again")}>
+          {t("practice.flashAgain")}
+        </button>
+        <button type="button" className="primary" disabled={busy} onClick={() => onFlash("Good")}>
+          {t("practice.flashGood")}
+        </button>
+      </div>
+    );
+  }
+
+  let autoNextNode: ReactNode = null;
+  if (showAnswer === true && auto === true) {
+    let tooEasyNode: ReactNode = null;
+    if (ok === true && gaveUp === false && hintLevel === 0) {
+      tooEasyNode = (
+        <button type="button" className="text-link" disabled={busy} onClick={onTooEasy}>
+          {t("practice.tooEasy")}
+        </button>
+      );
+    }
+    autoNextNode = (
+      <div className="practice-bottom-bar__row">
+        <button type="button" className="primary" disabled={busy} onClick={onContinue}>
+          {t("practice.next")}
+        </button>
+        {tooEasyNode}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`practice-bottom-bar${showAnswer ? (ok ? " is-ok" : " is-bad") : ""}`}
-      role="region"
-      aria-label={t("practice.bottomBar")}
-    >
-      {!showAnswer && exercise.type === "flashcard" && !revealed ? (
-        <button type="button" className="primary" onClick={onReveal}>
-          {t("practice.reveal")}
-        </button>
-      ) : null}
-      {!showAnswer && auto ? (
-        <button type="button" className="primary" disabled={!canCheck} onClick={onCheck}>
-          {t("practice.check")}
-        </button>
-      ) : null}
-      {showAnswer && exercise.type === "flashcard" ? (
-        <div className="practice-bottom-bar__row">
-          <button type="button" disabled={busy} onClick={() => onFlash("Again")}>
-            {t("practice.flashAgain")}
-          </button>
-          <button type="button" className="primary" disabled={busy} onClick={() => onFlash("Good")}>
-            {t("practice.flashGood")}
-          </button>
-        </div>
-      ) : null}
-      {showAnswer && auto ? (
-        <div className="practice-bottom-bar__row">
-          <button type="button" className="primary" disabled={busy} onClick={onContinue}>
-            {t("practice.next")}
-          </button>
-          {ok && !gaveUp && hintLevel === 0 ? (
-            <button type="button" className="text-link" disabled={busy} onClick={onTooEasy}>
-              {t("practice.tooEasy")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+    <div className={barClassName} role="region" aria-label={t("practice.bottomBar")}>
+      {flashRevealNode}
+      {checkNode}
+      {flashRatingNode}
+      {autoNextNode}
     </div>
   );
 }
@@ -903,39 +1173,93 @@ function TypePrompt({
   onGiveUp: () => void;
 }) {
   const { t } = useT();
-  const lang = t(exercise.word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
-  const label =
-    exercise.type === "gap"
-      ? t("practice.gapPrompt")
-      : exercise.word.translation
-        ? t("practice.typeCourseWord", { lang })
-        : t("practice.typeFromDef");
+  let courseNameKey = "courseName.en";
+  if (exercise.word.courseCode === "pl") {
+    courseNameKey = "courseName.pl";
+  }
+  const lang = t(courseNameKey);
+
+  let label = t("practice.typeFromDef");
+  if (exercise.type === "gap") {
+    label = t("practice.gapPrompt");
+  } else if (exercise.word.translation !== "") {
+    label = t("practice.typeCourseWord", { lang });
+  }
+
   const [showTranslation, setShowTranslation] = useState(false);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (draft.trim()) onCheck();
+    if (draft.trim() !== "") {
+      onCheck();
+    }
+  }
+
+  let promptNode: ReactNode = <div className="word translation-prompt">{exercise.prompt}</div>;
+  if (exercise.type === "gap") {
+    promptNode = <p className="gap-text">{exercise.prompt}</p>;
+  }
+
+  let formHintNode: ReactNode = null;
+  if (exercise.type === "gap" && exercise.formHint === true) {
+    let formValue = exercise.word.word;
+    if (exercise.targetForm !== undefined && exercise.targetForm !== "") {
+      formValue = exercise.targetForm;
+    }
+    formHintNode = <p className="muted small">{t("practice.formHint", { form: formValue })}</p>;
+  }
+
+  const hasSentenceTranslation =
+    exercise.sentenceTranslation !== undefined && exercise.sentenceTranslation !== "";
+
+  let sentenceTranslationToggleNode: ReactNode = null;
+  if (exercise.type === "gap" && hasSentenceTranslation === true) {
+    let toggleLabel = t("practice.showSentenceTranslation");
+    if (showTranslation === true) {
+      toggleLabel = t("practice.hideSentenceTranslation");
+    }
+    sentenceTranslationToggleNode = (
+      <button
+        type="button"
+        className="text-link small"
+        onClick={() => setShowTranslation((v) => v === false)}
+      >
+        {toggleLabel}
+      </button>
+    );
+  }
+
+  let sentenceTranslationNode: ReactNode = null;
+  if (showTranslation === true && hasSentenceTranslation === true) {
+    sentenceTranslationNode = <p className="muted small">{exercise.sentenceTranslation}</p>;
+  }
+
+  let hintWord = exercise.word.word;
+  if (exercise.expectedAnswer !== undefined && exercise.expectedAnswer !== "") {
+    hintWord = exercise.expectedAnswer;
+  }
+
+  let hintsNode: ReactNode = null;
+  if (checked === false) {
+    hintsNode = (
+      <HintActions
+        word={hintWord}
+        draft={draft}
+        hintLevel={hintLevel}
+        onHint={onHint}
+        onGiveUp={onGiveUp}
+        hideSubmit
+      />
+    );
   }
 
   return (
     <>
       <p className="muted">{label}</p>
-      {exercise.type === "gap" ? (
-        <p className="gap-text">{exercise.prompt}</p>
-      ) : (
-        <div className="word translation-prompt">{exercise.prompt}</div>
-      )}
-      {exercise.type === "gap" && exercise.formHint ? (
-        <p className="muted small">{t("practice.formHint", { form: exercise.targetForm || exercise.word.word })}</p>
-      ) : null}
-      {exercise.type === "gap" && exercise.sentenceTranslation ? (
-        <button type="button" className="text-link small" onClick={() => setShowTranslation((v) => !v)}>
-          {showTranslation ? t("practice.hideSentenceTranslation") : t("practice.showSentenceTranslation")}
-        </button>
-      ) : null}
-      {showTranslation && exercise.sentenceTranslation ? (
-        <p className="muted small">{exercise.sentenceTranslation}</p>
-      ) : null}
+      {promptNode}
+      {formHintNode}
+      {sentenceTranslationToggleNode}
+      {sentenceTranslationNode}
       <form onSubmit={submit}>
         <input
           className="answer-input"
@@ -950,16 +1274,7 @@ function TypePrompt({
           autoFocus
           disabled={checked}
         />
-        {!checked ? (
-          <HintActions
-            word={exercise.expectedAnswer || exercise.word.word}
-            draft={draft}
-            hintLevel={hintLevel}
-            onHint={onHint}
-            onGiveUp={onGiveUp}
-            hideSubmit
-          />
-        ) : null}
+        {hintsNode}
       </form>
     </>
   );
@@ -983,14 +1298,25 @@ function ListenPrompt({
   onGiveUp: () => void;
 }) {
   const { t } = useT();
-  const lang = t(exercise.word.courseCode === "pl" ? "courseName.pl" : "courseName.en");
-  const audio = exercise.audio || exercise.word.word;
+  let courseNameKey = "courseName.en";
+  if (exercise.word.courseCode === "pl") {
+    courseNameKey = "courseName.pl";
+  }
+  const lang = t(courseNameKey);
+
+  let audio = exercise.word.word;
+  if (exercise.audio !== undefined && exercise.audio !== "") {
+    audio = exercise.audio;
+  }
   const sentence = audio !== exercise.word.word;
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     return () => {
-      window.speechSynthesis?.cancel();
+      const synth: SpeechSynthesis | undefined = window.speechSynthesis;
+      if (synth !== undefined) {
+        synth.cancel();
+      }
     };
   }, [exercise.word.id]);
 
@@ -1001,15 +1327,27 @@ function ListenPrompt({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (draft.trim()) onCheck();
+    if (draft.trim() !== "") {
+      onCheck();
+    }
+  }
+
+  let promptText = t("practice.listenWord");
+  if (sentence === true) {
+    promptText = t("practice.listenSentence");
+  }
+
+  let playButtonClass = "listen-play";
+  if (playing === true) {
+    playButtonClass = "listen-play is-playing";
   }
 
   return (
     <>
-      <p className="muted">{sentence ? t("practice.listenSentence") : t("practice.listenWord")}</p>
+      <p className="muted">{promptText}</p>
       <button
         type="button"
-        className={playing ? "listen-play is-playing" : "listen-play"}
+        className={playButtonClass}
         onClick={play}
         aria-label={t("practice.replay")}
       >
@@ -1058,19 +1396,34 @@ function HintActions({
   hideSubmit?: boolean;
 }) {
   const { t } = useT();
-  const canHintMore = Boolean(wordHintPrefix(word, hintLevel + 1));
+  const canHintMore = wordHintPrefix(word, hintLevel + 1) !== "";
+
+  let submitNode: ReactNode = null;
+  if (hideSubmit !== true) {
+    submitNode = (
+      <button className="primary" type="submit" disabled={draft.trim() === ""}>
+        {t("practice.check")}
+      </button>
+    );
+  }
+
+  let hintNode: ReactNode = null;
+  if (canHintMore === true) {
+    let hintLabel = t("practice.moreHint");
+    if (hintLevel === 0) {
+      hintLabel = t("practice.needHint");
+    }
+    hintNode = (
+      <button type="button" onClick={onHint}>
+        {hintLabel}
+      </button>
+    );
+  }
+
   return (
     <div className="hint-actions">
-      {!hideSubmit ? (
-        <button className="primary" type="submit" disabled={!draft.trim()}>
-          {t("practice.check")}
-        </button>
-      ) : null}
-      {canHintMore ? (
-        <button type="button" onClick={onHint}>
-          {hintLevel === 0 ? t("practice.needHint") : t("practice.moreHint")}
-        </button>
-      ) : null}
+      {submitNode}
+      {hintNode}
       <button type="button" onClick={onGiveUp}>
         {t("practice.dontKnow")}
       </button>
@@ -1090,17 +1443,23 @@ function AddWordOffer({
   const { t } = useT();
   return (
     <div className="hint-actions add-unknown">
-      {words.map((lemma) => (
-        <button
-          key={lemma}
-          className="primary"
-          type="button"
-          disabled={Boolean(saving)}
-          onClick={() => onAdd(lemma)}
-        >
-          {saving === lemma ? t("practice.addingWord") : t("practice.addWord", { word: lemma })}
-        </button>
-      ))}
+      {words.map((lemma) => {
+        let label = t("practice.addWord", { word: lemma });
+        if (saving === lemma) {
+          label = t("practice.addingWord");
+        }
+        return (
+          <button
+            key={lemma}
+            className="primary"
+            type="button"
+            disabled={saving !== ""}
+            onClick={() => onAdd(lemma)}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

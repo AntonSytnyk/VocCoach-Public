@@ -18,7 +18,6 @@ async function linkTeacherToStudent(teacherUserId: number, studentUserId: number
   );
 }
 
-/** Apply pending email invites after sign-up or sign-in. */
 export async function syncTeacherLinksForStudent(userId: number, email: string) {
   const normalized = normalizeRoleEmail(email);
   const invites = await query<{ teacher_user_id: number }>(

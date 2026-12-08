@@ -25,7 +25,6 @@ export async function shouldBeAdmin(email: string) {
   return hasAdminGrant(normalized);
 }
 
-/** Promote user if bootstrap list or admin grant applies. */
 export async function syncAdminRole(userId: number, email: string) {
   if (!(await shouldBeAdmin(email))) return;
   await query(

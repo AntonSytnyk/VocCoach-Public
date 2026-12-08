@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import StrengthMeter, { statusStrength } from "../components/StrengthMeter";
@@ -17,10 +17,30 @@ const VIEW_KEY = "vc_vocab_view";
 
 function readView(): VocabView {
   try {
-    return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "cards";
+    if (localStorage.getItem(VIEW_KEY) === "table") {
+      return "table";
+    }
+    return "cards";
   } catch {
     return "cards";
   }
+}
+
+function getWordContextsTotal(word: Word): number {
+  if (word.contextsTotal !== undefined) {
+    return word.contextsTotal;
+  }
+  if (word.contexts !== undefined) {
+    return word.contexts.length;
+  }
+  return 0;
+}
+
+function getWordContextsMastered(word: Word): number {
+  if (word.contextsMastered !== undefined) {
+    return word.contextsMastered;
+  }
+  return 0;
 }
 
 export default function Vocabulary() {
@@ -42,6 +62,13 @@ export default function Vocabulary() {
   const pendingDelete = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
 
+  let currentId: number | undefined = undefined;
+  let currentCourseCode: string | undefined = undefined;
+  if (current !== null) {
+    currentId = current.id;
+    currentCourseCode = current.courseCode;
+  }
+
   useEffect(() => {
     api
       .getWords()
@@ -54,7 +81,7 @@ export default function Vocabulary() {
       .getMistakes()
       .then((data) => setWeakIds(new Set(data.words.map((w) => w.id))))
       .catch(() => setWeakIds(new Set()));
-  }, [current?.id, current?.courseCode]);
+  }, [currentId, currentCourseCode]);
 
   function chooseView(next: VocabView) {
     setView(next);
@@ -63,7 +90,9 @@ export default function Vocabulary() {
 
   const filtered = useMemo(() => {
     let list = filterVocab(words, search, level);
-    if (wordFilter === "all") return list;
+    if (wordFilter === "all") {
+      return list;
+    }
     return list.filter((word) => {
       const s = statusStrength(word.status);
       switch (wordFilter) {
@@ -84,15 +113,20 @@ export default function Vocabulary() {
   }, [words, search, level, wordFilter, weakIds]);
 
   const contextStats = useMemo(() => {
-    const total = words.reduce((a, w) => a + (w.contextsTotal ?? w.contexts?.length ?? 0), 0);
-    const ok = words.reduce((a, w) => a + (w.contextsMastered ?? 0), 0);
+    const total = words.reduce((a, w) => a + getWordContextsTotal(w), 0);
+    const ok = words.reduce((a, w) => a + getWordContextsMastered(w), 0);
     const groups = [0, 0, 0, 0];
     for (const w of words) {
       const s = statusStrength(w.status);
-      if (s === 0) groups[0]++;
-      else if (s <= 2) groups[1]++;
-      else if (s === 3) groups[2]++;
-      else groups[3]++;
+      if (s === 0) {
+        groups[0]++;
+      } else if (s <= 2) {
+        groups[1]++;
+      } else if (s === 3) {
+        groups[2]++;
+      } else {
+        groups[3]++;
+      }
     }
     return { total, ok, groups };
   }, [words]);
@@ -115,14 +149,20 @@ export default function Vocabulary() {
 
   function remove(id: number) {
     const word = words.find((item) => item.id === id);
-    if (!word) return;
-    if (pendingDelete.current) clearTimeout(pendingDelete.current);
+    if (word === undefined) {
+      return;
+    }
+    if (pendingDelete.current !== null) {
+      clearTimeout(pendingDelete.current);
+    }
     const snapshot = words;
     setWords((currentWords) => currentWords.filter((item) => item.id !== id));
     setToast({
       message: t("vocab.deletedToast"),
       undo: () => {
-        if (pendingDelete.current) clearTimeout(pendingDelete.current);
+        if (pendingDelete.current !== null) {
+          clearTimeout(pendingDelete.current);
+        }
         pendingDelete.current = null;
         setWords(snapshot);
         setToast(null);
@@ -138,21 +178,34 @@ export default function Vocabulary() {
     setError("");
     setNotice("");
     try {
-      const course = current?.courseCode || "en";
+      let course = "en";
+      if (current !== null && current.courseCode !== "") {
+        course = current.courseCode;
+      }
       await downloadVocabExcel(words, `vocabulary-${course}.xlsx`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("vocab.exportError"));
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(t("vocab.exportError"));
+      }
     }
   }
 
   async function onImport(file: File | undefined) {
-    if (!file) return;
+    if (file === undefined) {
+      return;
+    }
     setError("");
     setNotice("");
     setImporting(true);
     try {
-      const items = await parseVocabFile(await file.arrayBuffer(), current?.level ?? "B2");
-      if (!items.length) {
+      let defaultLevel: Word["level"] = "B2";
+      if (current !== null) {
+        defaultLevel = current.level;
+      }
+      const items = await parseVocabFile(await file.arrayBuffer(), defaultLevel);
+      if (items.length === 0) {
         setError(t("vocab.importNone"));
         return;
       }
@@ -161,27 +214,147 @@ export default function Vocabulary() {
       await refresh();
       setNotice(t("vocab.imported", { added: result.added, skipped: result.skipped }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("vocab.importError"));
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(t("vocab.importError"));
+      }
     } finally {
       setImporting(false);
-      if (fileRef.current) fileRef.current.value = "";
+      if (fileRef.current !== null) {
+        fileRef.current.value = "";
+      }
     }
   }
 
-  if (loadError) {
+  if (loadError !== "") {
     return <div className="card empty">{loadError}</div>;
+  }
+
+  let toastNode: ReactNode = null;
+  if (toast !== null) {
+    let toastActionLabel: string | undefined = undefined;
+    if (toast.undo !== undefined) {
+      toastActionLabel = t("common.toastUndo");
+    }
+    toastNode = (
+      <Toast
+        message={toast.message}
+        actionLabel={toastActionLabel}
+        onAction={toast.undo}
+        onDismiss={dismissToast}
+      />
+    );
+  }
+
+  let levelNoticeNode: ReactNode = null;
+  if (level !== "") {
+    levelNoticeNode = (
+      <p className="muted small">
+        {t("vocab.allLevels")}: {level}{" "}
+        <button type="button" className="linkish" onClick={() => setLevel("")}>×</button>
+      </p>
+    );
+  }
+
+  let noticeNode: ReactNode = null;
+  if (notice !== "") {
+    noticeNode = <p className="muted">{notice}</p>;
+  }
+
+  let errorNode: ReactNode = null;
+  if (error !== "") {
+    errorNode = <p className="error">{error}</p>;
+  }
+
+  let listContentNode: ReactNode = null;
+  if (filtered.length === 0) {
+    listContentNode = <div className="empty">{t("vocab.empty")}</div>;
+  } else if (view === "table") {
+    listContentNode = <VocabTable words={filtered} query={search} onRemove={remove} />;
+  } else {
+    listContentNode = (
+      <ul className="word-list">
+        {filtered.map((word) => {
+          let weakTagNode: ReactNode = null;
+          if (weakIds.has(word.id) === true) {
+            weakTagNode = <span className="tag bad">{t("vocab.filterWeak")}</span>;
+          }
+          let newTagNode: ReactNode = null;
+          if (word.status === "New") {
+            newTagNode = <span className="tag brand">{t("vocab.filterNew")}</span>;
+          }
+          let meaningText = word.definition;
+          if (word.translation !== "") {
+            meaningText = word.translation;
+          }
+          const wordContextsTotal = getWordContextsTotal(word);
+          const wordContextsMastered = getWordContextsMastered(word);
+          return (
+            <li key={word.id}>
+              <Link to={`/words/${word.id}`} className="word-row">
+                <div className="wr-main">
+                  <div className="wr-word">
+                    <Hit text={word.word} query={search} />
+                    {weakTagNode}
+                    {newTagNode}
+                  </div>
+                  <div className="wr-tr">
+                    <Hit text={meaningText} query={search} />
+                  </div>
+                </div>
+                <div
+                  className="wr-ctx"
+                  title={t("vocab.contextsMastered", {
+                    n: wordContextsMastered,
+                    total: wordContextsTotal,
+                  })}
+                >
+                  {Array.from({ length: wordContextsTotal }).map((_, i) => {
+                    let dotClassName = "";
+                    if (wordContextsMastered > i) {
+                      dotClassName = "on";
+                    }
+                    return <i key={i} className={dotClassName} />;
+                  })}
+                </div>
+                <StrengthMeter strength={statusStrength(word.status)} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  let cardsBtnClassName = "";
+  if (view === "cards") {
+    cardsBtnClassName = "selected";
+  }
+
+  let tableBtnClassName = "";
+  if (view === "table") {
+    tableBtnClassName = "selected";
+  }
+
+  let importBtnLabel = t("vocab.import");
+  if (importing === true) {
+    importBtnLabel = t("vocab.importing");
+  }
+
+  let shareCardNode: ReactNode = null;
+  if (sharing === true) {
+    shareCardNode = (
+      <div className="card">
+        <h2>{t("share.boxTitle")}</h2>
+        <ShareBox />
+      </div>
+    );
   }
 
   return (
     <>
-      {toast ? (
-        <Toast
-          message={toast.message}
-          actionLabel={toast.undo ? t("common.toastUndo") : undefined}
-          onAction={toast.undo}
-          onDismiss={dismissToast}
-        />
-      ) : null}
+      {toastNode}
       <div className="proto-page hub-page">
         <div className="page-h">
           <h1>{t("vocab.title")}</h1>
@@ -198,9 +371,13 @@ export default function Vocabulary() {
             <span className="muted vocab-ctx-head__label">{t("vocab.contextsSummary")}</span>
           </div>
           <div className="seg-bar">
-            {contextStats.groups.map((g, i) => (
-              <i key={i} className={`c${i}`} style={{ flex: g || 0 }} />
-            ))}
+            {contextStats.groups.map((g, i) => {
+              let flexValue = 0;
+              if (g > 0) {
+                flexValue = g;
+              }
+              return <i key={i} className={`c${i}`} style={{ flex: flexValue }} />;
+            })}
           </div>
           <div className="legend">
             <span><i className="dot c0" />{t("vocab.filterNew")} <b>{contextStats.groups[0]}</b></span>
@@ -226,67 +403,31 @@ export default function Vocabulary() {
         </label>
 
         <div className="chips-row" role="tablist">
-          {filterDefs.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              role="tab"
-              aria-selected={wordFilter === f.id}
-              className={`fchip${wordFilter === f.id ? " on" : ""}`}
-              onClick={() => setWordFilter(f.id)}
-            >
-              {t(f.labelKey)}
-              <b>{words.filter(f.count).length}</b>
-            </button>
-          ))}
+          {filterDefs.map((f) => {
+            let chipClassName = "fchip";
+            if (wordFilter === f.id) {
+              chipClassName = "fchip on";
+            }
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={wordFilter === f.id}
+                className={chipClassName}
+                onClick={() => setWordFilter(f.id)}
+              >
+                {t(f.labelKey)}
+                <b>{words.filter(f.count).length}</b>
+              </button>
+            );
+          })}
         </div>
 
-        {level ? (
-          <p className="muted small">
-            {t("vocab.allLevels")}: {level}{" "}
-            <button type="button" className="linkish" onClick={() => setLevel("")}>×</button>
-          </p>
-        ) : null}
-
-        {notice ? <p className="muted">{notice}</p> : null}
-        {error ? <p className="error">{error}</p> : null}
-
-        {filtered.length === 0 ? (
-          <div className="empty">{t("vocab.empty")}</div>
-        ) : view === "table" ? (
-          <VocabTable words={filtered} query={search} onRemove={remove} />
-        ) : (
-          <ul className="word-list">
-            {filtered.map((word) => (
-              <li key={word.id}>
-                <Link to={`/words/${word.id}`} className="word-row">
-                  <div className="wr-main">
-                    <div className="wr-word">
-                      <Hit text={word.word} query={search} />
-                      {weakIds.has(word.id) ? <span className="tag bad">{t("vocab.filterWeak")}</span> : null}
-                      {word.status === "New" ? <span className="tag brand">{t("vocab.filterNew")}</span> : null}
-                    </div>
-                    <div className="wr-tr">
-                      <Hit text={word.translation || word.definition} query={search} />
-                    </div>
-                  </div>
-                  <div
-                    className="wr-ctx"
-                    title={t("vocab.contextsMastered", {
-                      n: word.contextsMastered ?? 0,
-                      total: word.contextsTotal ?? word.contexts?.length ?? 0,
-                    })}
-                  >
-                    {Array.from({ length: word.contextsTotal ?? word.contexts?.length ?? 0 }).map((_, i) => (
-                      <i key={i} className={(word.contextsMastered ?? 0) > i ? "on" : ""} />
-                    ))}
-                  </div>
-                  <StrengthMeter strength={statusStrength(word.status)} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        {levelNoticeNode}
+        {noticeNode}
+        {errorNode}
+        {listContentNode}
 
         <details className="vocab-tools-fold">
           <summary>{t("vocab.tools")}</summary>
@@ -298,32 +439,54 @@ export default function Vocabulary() {
               ))}
             </select>
             <div className="view-toggle" role="group" aria-label={t("vocab.view")}>
-              <button type="button" className={view === "cards" ? "selected" : ""} onClick={() => chooseView("cards")}>
+              <button type="button" className={cardsBtnClassName} onClick={() => chooseView("cards")}>
                 {t("vocab.cards")}
               </button>
-              <button type="button" className={view === "table" ? "selected" : ""} onClick={() => chooseView("table")}>
+              <button type="button" className={tableBtnClassName} onClick={() => chooseView("table")}>
                 {t("vocab.table")}
               </button>
             </div>
             <button type="button" onClick={() => void onExport()}>{t("vocab.export")}</button>
-            <button type="button" disabled={importing} onClick={() => fileRef.current?.click()}>
-              {importing ? t("vocab.importing") : t("vocab.import")}
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => {
+                if (fileRef.current !== null) {
+                  fileRef.current.click();
+                }
+              }}
+            >
+              {importBtnLabel}
             </button>
-            <button type="button" onClick={() => setSharing((open) => !open)}>{t("share.copy")}</button>
+            <button
+              type="button"
+              onClick={() =>
+                setSharing((open) => {
+                  if (open === true) {
+                    return false;
+                  }
+                  return true;
+                })
+              }
+            >
+              {t("share.copy")}
+            </button>
             <input
               ref={fileRef}
               type="file"
               accept=".xlsx,.xls,.csv"
               hidden
-              onChange={(event) => void onImport(event.target.files?.[0])}
+              onChange={(event) => {
+                const files = event.target.files;
+                let selectedFile: File | undefined = undefined;
+                if (files !== null && files.length > 0) {
+                  selectedFile = files[0];
+                }
+                void onImport(selectedFile);
+              }}
             />
           </div>
-          {sharing ? (
-            <div className="card">
-              <h2>{t("share.boxTitle")}</h2>
-              <ShareBox />
-            </div>
-          ) : null}
+          {shareCardNode}
         </details>
       </div>
     </>
@@ -353,42 +516,48 @@ function VocabTable({
           </tr>
         </thead>
         <tbody>
-          {words.map((word) => (
-            <tr key={word.id}>
-              <td>
-                <WordHead word={word} query={query} />
-                {word.topic ? (
-                  <>
-                    <br />
-                    <span className="muted small">
-                      <Hit text={word.topic} query={query} />
-                    </span>
-                  </>
-                ) : null}
-              </td>
-              <td>
-                <WordContext word={word} query={query} compact />
-              </td>
-              <td>
-                <span className="badge">{word.level}</span>
-              </td>
-              <td>
-                <span className={`status status-${word.status.toLowerCase()}`}>
-                  {t(`status.${word.status}`)}
-                </span>
-              </td>
-              <td>
-                <div className="form-actions">
-                  <Link className="button" to={`/words/${word.id}`}>
-                    {t("vocab.edit")}
-                  </Link>
-                  <button className="danger" type="button" onClick={() => void onRemove(word.id)}>
-                    {t("vocab.delete")}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
+          {words.map((word) => {
+            let topicNode: ReactNode = null;
+            if (word.topic !== "") {
+              topicNode = (
+                <>
+                  <br />
+                  <span className="muted small">
+                    <Hit text={word.topic} query={query} />
+                  </span>
+                </>
+              );
+            }
+            return (
+              <tr key={word.id}>
+                <td>
+                  <WordHead word={word} query={query} />
+                  {topicNode}
+                </td>
+                <td>
+                  <WordContext word={word} query={query} compact />
+                </td>
+                <td>
+                  <span className="badge">{word.level}</span>
+                </td>
+                <td>
+                  <span className={`status status-${word.status.toLowerCase()}`}>
+                    {t(`status.${word.status}`)}
+                  </span>
+                </td>
+                <td>
+                  <div className="form-actions">
+                    <Link className="button" to={`/words/${word.id}`}>
+                      {t("vocab.edit")}
+                    </Link>
+                    <button className="danger" type="button" onClick={() => void onRemove(word.id)}>
+                      {t("vocab.delete")}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -396,6 +565,10 @@ function VocabTable({
 }
 
 function WordHead({ word, query }: { word: Word; query: string }) {
+  let ipaNode: ReactNode = null;
+  if (word.ipa !== "") {
+    ipaNode = <span className="ipa">{word.ipa}</span>;
+  }
   return (
     <div className="vocab-word">
       <Link to={`/words/${word.id}`}>
@@ -404,39 +577,75 @@ function WordHead({ word, query }: { word: Word; query: string }) {
         </strong>
       </Link>
       <SpeakButton text={word.word} courseCode={word.courseCode} />
-      {word.ipa ? <span className="ipa">{word.ipa}</span> : null}
+      {ipaNode}
     </div>
   );
 }
 
 function WordContext({ word, query, compact }: { word: Word; query: string; compact?: boolean }) {
   const { t } = useT();
+
+  let translationClassName = "vocab-translation";
+  if (compact === true) {
+    translationClassName = "vocab-translation compact";
+  }
+
+  let translationNode: ReactNode = null;
+  if (word.translation !== "") {
+    translationNode = (
+      <p className={translationClassName}>
+        <Hit text={word.translation} query={query} />
+      </p>
+    );
+  }
+
+  let definitionNode: ReactNode = null;
+  if (word.definition !== "") {
+    definitionNode = (
+      <p className="vocab-definition">
+        <Hit text={word.definition} query={query} />
+      </p>
+    );
+  }
+
+  let exampleNode: ReactNode = null;
+  if (word.example !== "") {
+    exampleNode = (
+      <p className="vocab-example">
+        <Hit text={word.example} query={query} />{" "}
+        <SpeakButton text={word.example} courseCode={word.courseCode} />
+      </p>
+    );
+  }
+
+  let contextsTotal = 0;
+  if (word.contextsTotal !== undefined) {
+    contextsTotal = word.contextsTotal;
+  }
+
+  let contextsMastered = 0;
+  if (word.contextsMastered !== undefined) {
+    contextsMastered = word.contextsMastered;
+  }
+
+  let contextsNode: ReactNode = null;
+  if (contextsTotal > 0) {
+    contextsNode = (
+      <p className="muted small">
+        {t("vocab.contextsMastered", {
+          n: contextsMastered,
+          total: contextsTotal,
+        })}
+      </p>
+    );
+  }
+
   return (
     <>
-      {word.translation ? (
-        <p className={compact ? "vocab-translation compact" : "vocab-translation"}>
-          <Hit text={word.translation} query={query} />
-        </p>
-      ) : null}
-      {word.definition ? (
-        <p className="vocab-definition">
-          <Hit text={word.definition} query={query} />
-        </p>
-      ) : null}
-      {word.example ? (
-        <p className="vocab-example">
-          <Hit text={word.example} query={query} />{" "}
-          <SpeakButton text={word.example} courseCode={word.courseCode} />
-        </p>
-      ) : null}
-      {(word.contextsTotal ?? 0) > 0 ? (
-        <p className="muted small">
-          {t("vocab.contextsMastered", {
-            n: word.contextsMastered ?? 0,
-            total: word.contextsTotal ?? 0,
-          })}
-        </p>
-      ) : null}
+      {translationNode}
+      {definitionNode}
+      {exampleNode}
+      {contextsNode}
     </>
   );
 }
@@ -444,15 +653,16 @@ function WordContext({ word, query, compact }: { word: Word; query: string; comp
 function Hit({ text, query }: { text: string; query: string }) {
   return (
     <>
-      {highlightParts(text, query).map((part, index) =>
-        part.hit ? (
-          <mark key={`${part.text}-${index}`} className="search-hit">
-            {part.text}
-          </mark>
-        ) : (
-          <span key={`${part.text}-${index}`}>{part.text}</span>
-        ),
-      )}
+      {highlightParts(text, query).map((part, index) => {
+        if (part.hit === true) {
+          return (
+            <mark key={`${part.text}-${index}`} className="search-hit">
+              {part.text}
+            </mark>
+          );
+        }
+        return <span key={`${part.text}-${index}`}>{part.text}</span>;
+      })}
     </>
   );
 }

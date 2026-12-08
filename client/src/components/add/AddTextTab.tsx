@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api";
 import { useT } from "../../i18n";
 import { markPicks, rankFreshPicks } from "../../picks";
 import { useProfile } from "../../profile";
-import type { ExtractedWord } from "../../types";
+import type { CefrLevel, ExtractedWord, WordContextInput } from "../../types";
 
 const SAMPLES: Record<string, string> = {
   en: "Despite the setback, the team remained resilient and pragmatic. The workload felt overwhelming at first, but careful delegation made the deadline feasible.",
@@ -17,7 +17,17 @@ export default function AddTextTab() {
   const { t } = useT();
   const { current, refresh } = useProfile();
   const navigate = useNavigate();
-  const [text, setText] = useState(SAMPLES[current?.courseCode ?? "en"] ?? SAMPLES.en);
+
+  let initialCourseCode = "en";
+  if (current !== null) {
+    initialCourseCode = current.courseCode;
+  }
+  let initialText = SAMPLES.en;
+  if (SAMPLES[initialCourseCode] !== undefined) {
+    initialText = SAMPLES[initialCourseCode];
+  }
+
+  const [text, setText] = useState(initialText);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -32,19 +42,28 @@ export default function AddTextTab() {
       setRows(
         markPicks(result.words, picked).map((item) => ({
           ...item,
-          selected: Boolean(item.recommended) && !item.alreadyKnown,
+          selected: item.recommended === true && item.alreadyKnown === false,
         })),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("add.extractError"));
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(t("add.extractError"));
+      }
     } finally {
       setBusy(false);
     }
   }
 
   async function addSelected() {
-    const chosen = (rows ?? []).filter((r) => r.selected && !r.alreadyKnown);
-    if (!chosen.length) return;
+    let chosen: Row[] = [];
+    if (rows !== null) {
+      chosen = rows.filter((r) => r.selected === true && r.alreadyKnown === false);
+    }
+    if (chosen.length === 0) {
+      return;
+    }
     setAdding(true);
     setError("");
     try {
@@ -52,19 +71,36 @@ export default function AddTextTab() {
         let translation = row.translation;
         let definition = "";
         let example = "";
-        let level = current?.level ?? "B2";
+        let level: CefrLevel = "B2";
+        let requestLevel: CefrLevel | undefined = undefined;
+        if (current !== null) {
+          level = current.level;
+          requestLevel = current.level;
+        }
         let topic = "";
         let ipa = "";
         try {
-          const context = await api.enrichWord({ word: row.word, level: current?.level });
-          translation = context.translation || translation;
+          const context = await api.enrichWord({ word: row.word, level: requestLevel });
+          if (context.translation !== "") {
+            translation = context.translation;
+          }
           definition = context.definition;
           example = context.example;
-          level = context.level || level;
+          if (context.level !== undefined && context.level.length > 0) {
+            level = context.level;
+          }
           topic = context.topic;
-          ipa = context.ipa || "";
-        } catch {
-          /* keep extracted translation */
+          if (context.ipa !== "") {
+            ipa = context.ipa;
+          }
+        } catch {}
+        let notes = "";
+        if (row.excerpt !== "") {
+          notes = `From text: ${row.excerpt}`;
+        }
+        let contexts: WordContextInput[] | undefined = undefined;
+        if (example !== "") {
+          contexts = [{ sentence: example, targetForm: row.word, translation, source: "text" }];
         }
         await api.createWord({
           word: row.word,
@@ -74,23 +110,118 @@ export default function AddTextTab() {
           level,
           topic,
           source: "From text",
-          notes: row.excerpt ? `From text: ${row.excerpt}` : "",
+          notes,
           ipa,
-          contexts: example
-            ? [{ sentence: example, targetForm: row.word, translation, source: "text" }]
-            : undefined,
+          contexts,
         });
       }
       await refresh();
       navigate("/vocabulary");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("add.saveError"));
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(t("add.saveError"));
+      }
     } finally {
       setAdding(false);
     }
   }
 
-  const selectedCount = (rows ?? []).filter((r) => r.selected && !r.alreadyKnown).length;
+  let selectedCount = 0;
+  if (rows !== null) {
+    selectedCount = rows.filter((r) => r.selected === true && r.alreadyKnown === false).length;
+  }
+
+  let extractButtonLabel = t("add.extract");
+  if (busy === true) {
+    extractButtonLabel = t("add.extracting");
+  }
+
+  let errorNode: ReactNode = null;
+  if (error !== "") {
+    errorNode = <p className="error">{error}</p>;
+  }
+
+  let skeletonNode: ReactNode = null;
+  if (busy === true) {
+    skeletonNode = (
+      <section className="card add-skeleton">
+        <div className="skeleton" />
+        <div className="skeleton" style={{ width: "80%" }} />
+      </section>
+    );
+  }
+
+  let resultsNode: ReactNode = null;
+  if (rows !== null && busy === false) {
+    let addButtonLabel = t("add.addSelected", { n: selectedCount });
+    if (adding === true) {
+      addButtonLabel = t("add.saving");
+    }
+    resultsNode = (
+      <section className="card">
+        <h3>{t("add.extractTitle", { n: selectedCount })}</h3>
+        <div className="stack">
+          {rows.map((row) => {
+            let translationNode: ReactNode = null;
+            if (row.translation !== "") {
+              translationNode = <span className="muted"> — {row.translation}</span>;
+            }
+            let excerptNode: ReactNode = null;
+            if (row.excerpt !== "") {
+              excerptNode = <p className="small">{row.excerpt}</p>;
+            }
+            let statusTag: ReactNode;
+            if (row.alreadyKnown === true) {
+              statusTag = <span className="tag">{t("add.alreadyKnown")}</span>;
+            } else {
+              statusTag = <span className="tag brand">{t("add.fromYourText")}</span>;
+            }
+            return (
+              <label key={row.word} className="ctx-pick">
+                <input
+                  type="checkbox"
+                  disabled={row.alreadyKnown}
+                  checked={row.selected}
+                  onChange={() =>
+                    setRows((list) => {
+                      if (list === null) {
+                        return null;
+                      }
+                      return list.map((r) => {
+                        if (r.word === row.word) {
+                          return { ...r, selected: r.selected === false };
+                        }
+                        return r;
+                      });
+                    })
+                  }
+                />
+                <div>
+                  <p>
+                    <b>{row.word}</b>
+                    {translationNode}
+                  </p>
+                  {excerptNode}
+                  {statusTag}
+                </div>
+              </label>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="button primary wide"
+          style={{ marginTop: 14 }}
+          disabled={adding === true || selectedCount === 0}
+          onClick={() => void addSelected()}
+        >
+          {addButtonLabel}
+        </button>
+      </section>
+    );
+  }
 
   return (
     <div className="add-tab-stack">
@@ -104,66 +235,21 @@ export default function AddTextTab() {
           onChange={(e) => setText(e.target.value)}
         />
         <p className="hint">{t("add.textHint")}</p>
-        <button type="button" className="button primary" disabled={busy || !text.trim()} onClick={() => void extract()}>
-          ✨ {busy ? t("add.extracting") : t("add.extract")}
+        <button
+          type="button"
+          className="button primary"
+          disabled={busy === true || text.trim() === ""}
+          onClick={() => void extract()}
+        >
+          ✨ {extractButtonLabel}
         </button>
       </section>
 
-      {error ? <p className="error">{error}</p> : null}
+      {errorNode}
 
-      {busy ? (
-        <section className="card add-skeleton">
-          <div className="skeleton" />
-          <div className="skeleton" style={{ width: "80%" }} />
-        </section>
-      ) : null}
+      {skeletonNode}
 
-      {rows && !busy ? (
-        <section className="card">
-          <h3>{t("add.extractTitle", { n: selectedCount })}</h3>
-          <div className="stack">
-            {rows.map((row) => (
-              <label key={row.word} className="ctx-pick">
-                <input
-                  type="checkbox"
-                  disabled={row.alreadyKnown}
-                  checked={row.selected}
-                  onChange={() =>
-                    setRows((list) =>
-                      list?.map((r) =>
-                        r.word === row.word ? { ...r, selected: !r.selected } : r,
-                      ) ?? null,
-                    )
-                  }
-                />
-                <div>
-                  <p>
-                    <b>{row.word}</b>
-                    {row.translation ? (
-                      <span className="muted"> — {row.translation}</span>
-                    ) : null}
-                  </p>
-                  {row.excerpt ? <p className="small">{row.excerpt}</p> : null}
-                  {row.alreadyKnown ? (
-                    <span className="tag">{t("add.alreadyKnown")}</span>
-                  ) : (
-                    <span className="tag brand">{t("add.fromYourText")}</span>
-                  )}
-                </div>
-              </label>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="button primary wide"
-            style={{ marginTop: 14 }}
-            disabled={adding || selectedCount === 0}
-            onClick={() => void addSelected()}
-          >
-            {adding ? t("add.saving") : t("add.addSelected", { n: selectedCount })}
-          </button>
-        </section>
-      ) : null}
+      {resultsNode}
 
       <p className="muted small">
         <button type="button" className="linkish" onClick={() => navigate("/from-text")}>

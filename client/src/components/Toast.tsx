@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 export default function Toast({
   message,
@@ -16,14 +16,19 @@ export default function Toast({
     return () => window.clearTimeout(timer);
   }, [message, onDismiss]);
 
+  let actionNode: ReactNode = null;
+  if (actionLabel !== undefined && actionLabel !== "" && onAction !== undefined) {
+    actionNode = (
+      <button type="button" className="app-toast__action" onClick={onAction}>
+        {actionLabel}
+      </button>
+    );
+  }
+
   return (
     <div className="app-toast" role="status">
       <span>{message}</span>
-      {actionLabel && onAction ? (
-        <button type="button" className="app-toast__action" onClick={onAction}>
-          {actionLabel}
-        </button>
-      ) : null}
+      {actionNode}
     </div>
   );
 }

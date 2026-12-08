@@ -146,7 +146,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   <a href="#game">Геймификация</a><a href="#before-after">Было / стало</a><a href="#metrics">Метрики</a><a href="#plan">План</a><a href="#proto">Прототип</a>
 </div></nav>
 
-<!-- ============ TL;DR ============ -->
 <section id="tldr"><div class="wrap">
   <h2>Коротко</h2>
   <p class="lead">База сильная: gap fill уже стоит главным режимом, AI сам подбирает контекст, есть ошибки с разбором «ты написал / правильно», мультиязычный интерфейс. Но главное отличие продукта — контекст — пока остаётся полем в форме, а не основой интерфейса. А геймификация есть только визуально.</p>
@@ -159,7 +158,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </ol>
 </div></section>
 
-<!-- ============ SCORE ============ -->
 <section id="score"><div class="wrap">
   <h2>Оценка по направлениям</h2>
   <p class="lead">Экспертная оценка по шкале 1–5. Залогиненные экраны оценены по исходникам React-клиента, без данных реальных пользователей.</p>
@@ -179,7 +177,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </div>
 </div></section>
 
-<!-- ============ CONTEXT ============ -->
 <section id="context"><div class="wrap">
   <h2>Главная рекомендация: слово = набор контекстов</h2>
   <p class="lead">Чтобы отличие было видно с первого экрана, контекст должен стать единицей данных, прогресса и интерфейса. Сейчас единица — слово с одним примером.</p>
@@ -218,12 +215,10 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </div>
 </div></section>
 
-<!-- ============ FINDINGS ============ -->
 <section id="findings"><div class="wrap">
   <h2>Находки и рекомендации</h2>
   <p class="lead">Уровни: <span class="sev c">критично</span> — мешает позиционированию или удержанию; <span class="sev i">важно</span> — заметное трение; <span class="sev n">улучшение</span> — полировка. <span class="sev s">сильная сторона</span> — сохранить.</p>
 
-  <!-- A -->
   <div class="area"><h3>А. Контекст как ядро <span class="cnt">6</span></h3>
     <div class="f"><div class="f-h"><h4>Одно предложение на слово: запоминается фраза, а не слово</h4><span class="sev c">критично</span></div><dl>
       <dt>Сейчас</dt><dd>У <code>Word</code> одно поле <code>example</code>. <code>blankExample()</code> всегда вырезает слово из этого же предложения, поэтому на каждом повторе пользователь видит одну и ту же фразу и через 2–3 раза узнаёт её по началу.</dd>
@@ -257,7 +252,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
       <dt>Сохранить</dt><dd>Gap fill как главный режим с hero-карточкой. Кнопка «добавить незнакомое слово» прямо из упражнения. Автообогащение при уходе с поля. Разбор ошибок «ты написал / правильно». Озвучка примеров. Это стоит развивать, а не переделывать.</dd></dl></div>
   </div>
 
-  <!-- B -->
   <div class="area"><h3>Б. Практика <span class="cnt">6</span></h3>
     <div class="f"><div class="f-h"><h4>Двойная оценка: автопроверка, а потом ещё 4 кнопки</h4><span class="sev i">важно</span></div><dl>
       <dt>Сейчас</dt><dd>В <code>Practice.tsx</code> после «Проверить» показываются Again / Hard / Good / Easy (с эмодзи ❌😐🙂⭐), даже если ответ уже проверен. Это лишнее решение на каждой карточке, и оценка «Хорошо» на неверный ответ рушит данные SRS.</dd>
@@ -290,7 +284,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
       <a class="proto" href="prototype.html#summary">Прототип: итоги урока →</a></div>
   </div>
 
-  <!-- C -->
   <div class="area"><h3>В. Прогресс и мотивация <span class="cnt">4</span></h3>
     <div class="f"><div class="f-h"><h4>«Путь обучения» — это меню, а не путь</h4><span class="sev c">критично</span></div><dl>
       <dt>Сейчас</dt><dd><code>LearningPath</code> на главной: 7 узлов зигзагом = Практика, Словарь, Добавить, Из текста, Подбор, Ошибки, Сокровище (→ снова Словарь). «Пройденным» узел становится по косвенным признакам (сокровище — при 25 % освоения).</dd>
@@ -312,7 +305,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
       <dt>Что сделать</dt><dd>Говорить результатом: «Ещё 3 слова до B1», «12 слов путаются». Заморозка серии (1 в неделю, бесплатно) снимает главный триггер оттока: «потерял 30 дней — бросил».</dd></dl></div>
   </div>
 
-  <!-- D -->
   <div class="area"><h3>Г. Навигация и первое впечатление <span class="cnt">4</span></h3>
     <div class="f"><div class="f-h"><h4>9–12 пунктов в мобильном доке с прокруткой</h4><span class="sev c">критично</span></div><dl>
       <dt>Сейчас</dt><dd><code>MobileDock.tsx</code>: Главная, Практика, Словарь, Добавить, Из текста, Подбор, Ошибки, Профили, Настройки (+ Админ, Учитель) и Выйти — горизонтальная лента со стрелками. В шапке десктопа ещё 7 ссылок, переключатель профиля, Профили, Настройки, Выйти.</dd>
@@ -334,7 +326,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
       <a class="proto" href="prototype.html#add">Прототип: «Добавить» →</a></div>
   </div>
 
-  <!-- E -->
   <div class="area"><h3>Д. Качество интерфейса <span class="cnt">3</span></h3>
     <div class="f"><div class="f-h"><h4>Английские строки в русском интерфейсе</h4><span class="sev i">важно</span></div><dl>
       <dt>Сейчас</dt><dd>Захардкожено мимо i18n: в <code>Mistakes.tsx</code> — «Words you miss keep showing up here», «Weak words», «Mistakes this week», «You wrote … expected», «Practise», «Edit word», «Clear», «Loading mistakes…»; в <code>WordForm.tsx</code> — «Context added by AI.», «Personal notes», «Article, course, conversation…»; в <code>Register.tsx</code> — «At least 8 characters», «Repeat password».</dd>
@@ -350,7 +341,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </div>
 </div></section>
 
-<!-- ============ GAMIFICATION ============ -->
 <section id="game"><div class="wrap">
   <h2>Геймификация «в разумных пределах»</h2>
   <p class="lead">Правило: игровая механика должна награждать <b>обучение</b> (вспомнил в новом контексте, вернулся завтра), а не просто время в приложении. И никогда не наказывать за ошибку: ошибка — часть обучения.</p>
@@ -374,7 +364,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </div>
 </div></section>
 
-<!-- ============ BEFORE / AFTER ============ -->
 <section id="before-after"><div class="wrap">
   <h2>Было / стало</h2>
   <p class="lead">Слева — живой сайт сейчас, справа — прототип. Все скриншоты прототипа сняты с <code>prototype.html</code>.</p>
@@ -409,7 +398,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </div>
 </div></section>
 
-<!-- ============ METRICS ============ -->
 <section id="metrics"><div class="wrap">
   <h2>Что измерять</h2>
   <p class="lead">В питче следующий шаг — «metrics and user pilot». Ниже метрики, которые покажут, сработали ли изменения. События стоит заложить до пилота.</p>
@@ -425,7 +413,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </table></div>
 </div></section>
 
-<!-- ============ PLAN ============ -->
 <section id="plan"><div class="wrap">
   <h2>План внедрения</h2>
   <p class="lead">Порядок — от дешёвых изменений с большим эффектом к изменениям модели данных.</p>
@@ -456,7 +443,6 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
   </div>
 </div></section>
 
-<!-- ============ PROTOTYPE ============ -->
 <section id="proto"><div class="wrap">
   <h2>Интерактивный прототип</h2>
   <p class="lead">Один HTML-файл без сборки: адаптивный (телефон → планшет → десктоп), с настоящей логикой урока: проверка, опечатки, форма слова, повтор ошибок в конце, XP, серия, итоги, обновление силы слов. Работают озвучка (Web Speech) и звук ответа.</p>

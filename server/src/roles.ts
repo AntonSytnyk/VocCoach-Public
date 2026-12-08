@@ -1,9 +1,7 @@
 export type UserRole = "user" | "teacher" | "admin";
 
-/** Accounts that always receive the admin role (also re-applied on DB migrate). */
 export const BOOTSTRAP_ADMIN_EMAILS = ["anton.sytnyk@gmail.com"];
 
-/** Default teacher flag for new sign-ups only (admins can change later). */
 export const BOOTSTRAP_TEACHER_EMAILS: string[] = [];
 
 export function isBootstrapTeacher(email: string) {
@@ -28,7 +26,6 @@ export function parseRoleAssignment(value: unknown): UserRole {
   return parseRole(value);
 }
 
-/** Returns an API error message, or null if the change is allowed. */
 export function roleChangeError(
   actingUserId: number,
   targetUserId: number,

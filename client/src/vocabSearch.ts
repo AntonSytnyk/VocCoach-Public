@@ -2,7 +2,6 @@ import type { Word } from "./types";
 import type { VocabTopic } from "./topics";
 import { VOCAB_TOPICS } from "./topics";
 
-/** Extra tokens to match deck words when `topic` on the card is empty or loose. */
 export const TOPIC_HINTS: Record<VocabTopic, string[]> = {
   work: [
     "work",
@@ -178,7 +177,6 @@ function topicHaystack(word: Word) {
   return [word.word, word.translation, word.definition, word.example, word.notes, word.topic].join(" ");
 }
 
-/** Higher = stronger match for the selected suggest topic. */
 export function wordTopicScore(word: Word, topic: string) {
   const key = normalizeSearch(topic);
   if (!key) return 1;

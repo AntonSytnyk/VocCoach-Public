@@ -1,6 +1,3 @@
-# Vocabulary Coach: one HTTPS URL + Postgres.
-# Auto-deploy is off so GitHub Actions can run the build first, then hit the deploy hook.
-
 databases:
   - name: voccoach-postgres
     postgresMajorVersion: "16"

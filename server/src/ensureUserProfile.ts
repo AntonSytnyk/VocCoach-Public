@@ -11,7 +11,6 @@ async function createDefaultProfile(userId: number, name: string, nativeLang: st
   await enrollProfileInCourse(created.rows[0].id, "en", true);
 }
 
-/** Ensures the account has at least one learner profile (register, login, Google, dev tools). */
 export async function ensureUserProfile(userId: number, name: string, nativeLang: string) {
   const owned = await query<{ n: string | number }>("SELECT COUNT(*)::int AS n FROM users");
   if (Number(owned.rows[0]?.n ?? 0) === 1) {

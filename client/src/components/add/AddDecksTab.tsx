@@ -13,13 +13,18 @@ export default function AddDecksTab() {
   const { t } = useT();
   const { current } = useProfile();
 
+  let heroLevel = "B1";
+  if (current !== null) {
+    heroLevel = current.level;
+  }
+
   return (
     <div className="add-tab-stack">
       <section className="card add-deck-hero">
         <div className="add-deck-hero__emoji" aria-hidden="true">🦉</div>
         <div>
           <h3>{t("add.deckHeroTitle")}</h3>
-          <p className="muted small">{t("add.deckHeroHint", { level: current?.level ?? "B1" })}</p>
+          <p className="muted small">{t("add.deckHeroHint", { level: heroLevel })}</p>
         </div>
         <Link className="button primary sm" to="/suggest">
           ✨ {t("add.deckHeroBtn")}

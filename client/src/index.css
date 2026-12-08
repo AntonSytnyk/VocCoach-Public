@@ -809,7 +809,6 @@ main {
   min-height: 0;
 }
 
-/* Shared full-bleed shell for Learn / Words / Add / Progress / Profile */
 .app-main--fill > .proto-page,
 .app-main--fill > .dash-home,
 .app-main--fill > .hub-page {
@@ -1675,7 +1674,6 @@ mark.search-hit {
   margin: 18px 0;
 }
 
-/* Bottom tab bar: mobile only (desktop uses header nav). */
 .mobile-dock {
   display: none;
 }
@@ -2407,7 +2405,6 @@ mark.search-hit {
   line-height: 1.2;
 }
 
-/* —— Home learning path —— */
 .app-main {
   position: relative;
   display: flex;
@@ -3620,7 +3617,6 @@ mark.search-hit {
     justify-content: center;
   }
 
-  /* Keyboard / focus: free the screen so fields stay typable */
   body:has(input:focus, textarea:focus, select:focus) .mobile-dock,
   body:has(input:focus, textarea:focus, select:focus) .scroll-down-hint,
   body:has(input:focus, textarea:focus, select:focus) .tour-float {
@@ -3640,7 +3636,6 @@ mark.search-hit {
     background: none;
   }
 
-  /* Landscape phone: little vertical room — slim chrome, no sticky bars */
   @media (orientation: landscape) and (max-height: 520px) {
     .app-header {
       position: static;
@@ -3745,7 +3740,6 @@ mark.search-hit {
   }
 }
 
-/* —— Prototype app shell (sidebar + day rail) —— */
 .app-shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3872,7 +3866,6 @@ mark,
   box-sizing: border-box;
 }
 
-/* Cards always span the page column */
 .proto-page > .card,
 .proto-page > .today,
 .proto-page > .unit,
@@ -3888,7 +3881,6 @@ mark,
   box-sizing: border-box;
 }
 
-/* —— Home (prototype.html) —— */
 .today {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -4042,7 +4034,6 @@ mark,
   color: var(--muted);
 }
 
-/* —— Lesson path (prototype) —— */
 .lesson-path {
   list-style: none;
   margin: 0;
@@ -4053,7 +4044,6 @@ mark,
   justify-content: space-evenly;
   gap: clamp(14px, 2.8vh, 28px);
   flex: 1 0 auto;
-  /* Fill leftover viewport under today/unit cards — no half-empty screen */
   min-height: max(340px, calc(100dvh - 360px));
   width: 100%;
 }
@@ -4065,7 +4055,6 @@ mark,
 }
 
 .lesson-path__item.is-current {
-  /* Room for the Continue pop without collapsing the path */
   padding-top: 36px;
   margin-top: 0;
 }
@@ -4431,7 +4420,6 @@ mark,
     grid-template-columns: 250px minmax(0, 1fr) 360px;
   }
 
-  /* At 100% zoom the middle column fills the space between the sidebar and the day rail */
   .app-shell main.app-main {
     max-width: none;
     width: 100%;
@@ -4468,7 +4456,6 @@ mark,
   }
 }
 
-/* —— Prototype pages (shared with ui/voccoach-ux-audit/prototype.html) —— */
 .page-h {
   display: flex;
   align-items: center;

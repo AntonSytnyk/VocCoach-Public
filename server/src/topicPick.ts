@@ -9,7 +9,6 @@ const TOPIC_LABELS: Record<string, string> = {
   news: "news, media, politics, current events, reporting",
 };
 
-/** Localized topic labels from the app UI → canonical topic id on word cards. */
 const TOPIC_ALIASES: Record<string, string> = {
   work: "work",
   работа: "work",
@@ -44,7 +43,6 @@ const TOPIC_ALIASES: Record<string, string> = {
 
 export type TopicPickProvider = "groq" | "gemini" | "pollinations" | "none";
 
-/** Free Pollinations is always available; paid keys are optional accelerators. */
 export function aiTopicPickConfigured() {
   return true;
 }

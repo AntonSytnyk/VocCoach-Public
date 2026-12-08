@@ -36,6 +36,16 @@ type ProfileContextValue = {
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
+function formatProfileError(err: unknown) {
+  if (err instanceof Error) {
+    if (isApiNetworkError(err) === true || err.message === "NETWORK") {
+      return "NETWORK";
+    }
+    return err.message;
+  }
+  return "NETWORK";
+}
+
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const { user, ready: authReady } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -46,10 +56,24 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   async function load(preferredId?: number | null) {
     const list = await api.getProfiles();
     setProfiles(list);
-    const storageKey = user ? `${STORAGE_KEY}_${user.id}` : STORAGE_KEY;
-    const saved = preferredId ?? Number(localStorage.getItem(storageKey));
-    const next = list.find((item) => item.id === saved) ?? list[0] ?? null;
-    if (next) {
+    let storageKey = STORAGE_KEY;
+    if (user !== null) {
+      storageKey = `${STORAGE_KEY}_${user.id}`;
+    }
+    let saved: number;
+    if (preferredId !== undefined && preferredId !== null) {
+      saved = preferredId;
+    } else {
+      saved = Number(localStorage.getItem(storageKey));
+    }
+    let next: Profile | null = null;
+    const found = list.find((item) => item.id === saved);
+    if (found !== undefined) {
+      next = found;
+    } else if (list.length > 0) {
+      next = list[0];
+    }
+    if (next !== null) {
       setCurrentId(next.id);
       setProfileId(next.id);
       localStorage.setItem(storageKey, String(next.id));
@@ -60,9 +84,16 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return list;
   }
 
+  let userId: number | null = null;
+  if (user !== null) {
+    userId = user.id;
+  }
+
   useEffect(() => {
-    if (!authReady) return;
-    if (!user) {
+    if (authReady === false) {
+      return;
+    }
+    if (user === null) {
       setProfiles([]);
       setCurrentId(null);
       setProfileId(null);
@@ -74,21 +105,31 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     setReady(false);
     load()
       .then(() => setError(""))
-      .catch((err: Error) => setError(isApiNetworkError(err) || err.message === "NETWORK" ? "NETWORK" : err.message))
+      .catch((err: Error) => setError(formatProfileError(err)))
       .finally(() => setReady(true));
-  }, [authReady, user?.id]);
+  }, [authReady, userId]);
 
   const value = useMemo<ProfileContextValue>(() => {
-    const current = profiles.find((item) => item.id === currentId) ?? null;
+    const foundCurrent = profiles.find((item) => item.id === currentId);
+    let current: Profile | null = null;
+    if (foundCurrent !== undefined) {
+      current = foundCurrent;
+    }
+    let isReady = false;
+    if (ready === true && authReady === true) {
+      isReady = true;
+    }
 
     return {
       profiles,
       current,
-      ready: ready && authReady,
+      ready: isReady,
       error,
       select(id: number) {
         const match = profiles.find((item) => item.id === id);
-        if (!match || !user) return;
+        if (match === undefined || user === null) {
+          return;
+        }
         setCurrentId(id);
         setProfileId(id);
         localStorage.setItem(`${STORAGE_KEY}_${user.id}`, String(id));
@@ -104,7 +145,11 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       },
       async remove(id: number) {
         await api.deleteProfile(id);
-        const fallback = profiles.find((item) => item.id !== id)?.id ?? null;
+        const fallbackProfile = profiles.find((item) => item.id !== id);
+        let fallback: number | null = null;
+        if (fallbackProfile !== undefined) {
+          fallback = fallbackProfile.id;
+        }
         await load(fallback);
       },
       async startCourse(code: string) {
@@ -116,13 +161,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
           await load(currentId);
           setError("");
         } catch (err) {
-          setError(
-            err instanceof Error && (isApiNetworkError(err) || err.message === "NETWORK")
-              ? "NETWORK"
-              : err instanceof Error
-                ? err.message
-                : "NETWORK",
-          );
+          setError(formatProfileError(err));
         }
       },
     };
@@ -133,7 +172,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
 export function useProfile() {
   const value = useContext(ProfileContext);
-  if (!value) {
+  if (value === null) {
     throw new Error("useProfile must be used within ProfileProvider");
   }
   return value;

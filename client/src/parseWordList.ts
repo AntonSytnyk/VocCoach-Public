@@ -1,4 +1,3 @@
-/** Split a paste/typed list into unique words or phrases (max 80 chars each). */
 export function parseWordList(raw: string, limit = 25): string[] {
   const text = raw.replace(/\u00a0/g, " ").trim();
   if (!text) return [];
@@ -30,7 +29,6 @@ export function parseWordList(raw: string, limit = 25): string[] {
 function splitLine(line: string): string[] {
   const cleaned = line.replace(/^[-•*\d.)\]]+\s*/, "").trim();
   if (!cleaned) return [];
-  // Commas/semicolons split a list; a line without them stays one phrase.
   if (/[,;]/.test(cleaned)) {
     return cleaned
       .split(/[,;]+/)

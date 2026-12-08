@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useT } from "../i18n";
@@ -21,11 +21,16 @@ export default function Register() {
   const [error, setError] = useState(googleError(params.get("error"), t));
   const [busy, setBusy] = useState(false);
 
-  if (!ready) {
+  let redirectTarget = "/";
+  if (next !== "") {
+    redirectTarget = next;
+  }
+
+  if (ready === false) {
     return <p className="muted auth-loading">{t("auth.loading")}</p>;
   }
-  if (user) {
-    return <Navigate to={next || "/"} replace />;
+  if (user !== null) {
+    return <Navigate to={redirectTarget} replace />;
   }
 
   function pickNative(code: NativeLang) {
@@ -43,12 +48,31 @@ export default function Register() {
     setBusy(true);
     try {
       await register(name.trim(), email.trim(), password, nativeLang);
-      navigate(next || "/");
+      navigate(redirectTarget);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("auth.registerTitle"));
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(t("auth.registerTitle"));
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  let errorNode: ReactNode = null;
+  if (error !== "") {
+    errorNode = <p className="error">{error}</p>;
+  }
+
+  let submitLabel = t("auth.createBtn");
+  if (busy === true) {
+    submitLabel = t("auth.creating");
+  }
+
+  let loginLink = "/login";
+  if (next !== "") {
+    loginLink = `/login?next=${encodeURIComponent(next)}`;
   }
 
   return (
@@ -99,16 +123,16 @@ export default function Register() {
             minLength={8}
             required
           />
-          {error ? <p className="error">{error}</p> : null}
+          {errorNode}
           <div className="form-actions">
             <button className="primary" type="submit" disabled={busy}>
-              {busy ? t("auth.creating") : t("auth.createBtn")}
+              {submitLabel}
             </button>
           </div>
         </form>
         <p className="muted small auth-switch">
           {t("auth.haveAccount")}{" "}
-          <Link to={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>{t("auth.signIn")}</Link>
+          <Link to={loginLink}>{t("auth.signIn")}</Link>
         </p>
       </div>
     </div>
@@ -116,7 +140,11 @@ export default function Register() {
 }
 
 function googleError(code: string | null, t: (key: string) => string) {
-  if (code === "google") return t("auth.googleError");
-  if (code === "google_off") return t("auth.googleOff");
+  if (code === "google") {
+    return t("auth.googleError");
+  }
+  if (code === "google_off") {
+    return t("auth.googleOff");
+  }
   return "";
 }

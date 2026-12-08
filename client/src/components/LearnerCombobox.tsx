@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 
 export type LearnerOption = { id: number; email: string; name: string };
@@ -24,7 +24,9 @@ export default function LearnerCombobox({ students, selectedId, onSelect, busy =
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (q.length < 1) return [];
+    if (q.length < 1) {
+      return [];
+    }
     return students
       .filter(
         (student) =>
@@ -34,17 +36,20 @@ export default function LearnerCombobox({ students, selectedId, onSelect, busy =
   }, [students, query]);
 
   useEffect(() => {
-    if (!selectedId) {
+    if (selectedId === null || selectedId === 0) {
       setQuery("");
       return;
     }
     const row = students.find((student) => student.id === selectedId);
-    if (row) setQuery(labelFor(row));
+    if (row !== undefined) {
+      setQuery(labelFor(row));
+    }
   }, [selectedId, students]);
 
   useEffect(() => {
     function onDocClick(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      const rootEl = rootRef.current;
+      if (rootEl === null || rootEl.contains(event.target as Node) === false) {
         setOpen(false);
       }
     }
@@ -69,8 +74,10 @@ export default function LearnerCombobox({ students, selectedId, onSelect, busy =
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (!open || filtered.length === 0) {
-      if (event.key === "ArrowDown" && query.trim().length >= 1) setOpen(true);
+    if (open === false || filtered.length === 0) {
+      if (event.key === "ArrowDown" && query.trim().length >= 1) {
+        setOpen(true);
+      }
       return;
     }
     if (event.key === "ArrowDown") {
@@ -79,22 +86,61 @@ export default function LearnerCombobox({ students, selectedId, onSelect, busy =
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setHighlight((index) => (index - 1 + filtered.length) % filtered.length);
-    } else if (event.key === "Enter" && filtered[highlight]) {
-      event.preventDefault();
-      choose(filtered[highlight]);
+    } else if (event.key === "Enter") {
+      const highlighted = filtered[highlight];
+      if (highlighted !== undefined) {
+        event.preventDefault();
+        choose(highlighted);
+      }
     } else if (event.key === "Escape") {
       setOpen(false);
     }
   }
 
-  const showList = open && query.trim().length >= 1 && !busy;
+  const showList = open === true && query.trim().length >= 1 && busy === false;
+
+  let listNode: ReactNode = null;
+  if (showList === true && filtered.length > 0) {
+    listNode = (
+      <ul id={listId} className="learner-combobox-list" role="listbox">
+        {filtered.map((student, index) => {
+          let itemClass: string | undefined = undefined;
+          if (highlight === index) {
+            itemClass = "selected";
+          }
+          return (
+            <li
+              key={student.id}
+              role="option"
+              aria-selected={highlight === index}
+              className={itemClass}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                choose(student);
+              }}
+            >
+              <strong>{student.name}</strong>
+              <span className="muted small">{student.email}</span>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  let emptyNode: ReactNode = null;
+  if (showList === true && filtered.length === 0) {
+    emptyNode = (
+      <p className="learner-combobox-empty muted small">{t("admin.teachers.noCandidates")}</p>
+    );
+  }
 
   return (
     <div className="learner-combobox" ref={rootRef}>
       <input
         type="search"
         role="combobox"
-        aria-expanded={showList && filtered.length > 0}
+        aria-expanded={showList === true && filtered.length > 0}
         aria-controls={listId}
         aria-autocomplete="list"
         value={query}
@@ -106,28 +152,8 @@ export default function LearnerCombobox({ students, selectedId, onSelect, busy =
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
       />
-      {showList && filtered.length > 0 ? (
-        <ul id={listId} className="learner-combobox-list" role="listbox">
-          {filtered.map((student, index) => (
-            <li
-              key={student.id}
-              role="option"
-              aria-selected={highlight === index}
-              className={highlight === index ? "selected" : undefined}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                choose(student);
-              }}
-            >
-              <strong>{student.name}</strong>
-              <span className="muted small">{student.email}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {showList && filtered.length === 0 ? (
-        <p className="learner-combobox-empty muted small">{t("admin.teachers.noCandidates")}</p>
-      ) : null}
+      {listNode}
+      {emptyNode}
     </div>
   );
 }

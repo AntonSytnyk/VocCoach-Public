@@ -26,7 +26,6 @@ function removeStalePgliteLock(dataDir: string) {
   }
 }
 
-/** Move broken PGlite data aside; on Windows rename may fail if files are still locked. */
 function quarantinePgliteData(dataDir: string): string {
   if (!fs.existsSync(dataDir)) return dataDir;
   const entries = fs.readdirSync(dataDir);

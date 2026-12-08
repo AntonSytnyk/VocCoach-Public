@@ -12,7 +12,12 @@ import "./index.css";
 const attribution = initAttribution();
 void api.recordLanding(attribution).catch(() => undefined);
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (rootElement === null) {
+  throw new Error("Root element not found");
+}
+
+createRoot(rootElement).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -16,7 +16,9 @@ function RowChevron() {
 
 function memberSinceLabel(createdAt: string, locale: string) {
   const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return "";
+  if (Number.isNaN(date.getTime()) === true) {
+    return "";
+  }
   return date.toLocaleDateString(locale, { month: "long", year: "numeric" });
 }
 
@@ -27,16 +29,41 @@ export default function ProfileHub() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [goalBusy, setGoalBusy] = useState(false);
 
+  let currentId: number | null = null;
+  if (current !== null) {
+    currentId = current.id;
+  }
+
   useEffect(() => {
     api.getCourses().then(setCourses).catch(() => setCourses([]));
-  }, [current?.id]);
+  }, [currentId]);
 
-  const initial = current?.name?.trim().charAt(0).toUpperCase() || "?";
-  const locale = lang === "ru" ? "ru-RU" : lang === "uk" ? "uk-UA" : lang === "pl" ? "pl-PL" : "en-US";
-  const since = current?.createdAt ? memberSinceLabel(current.createdAt, locale) : "";
+  let initial = "?";
+  if (current !== null) {
+    const firstChar = current.name.trim().charAt(0).toUpperCase();
+    if (firstChar !== "") {
+      initial = firstChar;
+    }
+  }
+
+  let locale = "en-US";
+  if (lang === "ru") {
+    locale = "ru-RU";
+  } else if (lang === "uk") {
+    locale = "uk-UA";
+  } else if (lang === "pl") {
+    locale = "pl-PL";
+  }
+
+  let since = "";
+  if (current !== null && current.createdAt !== "") {
+    since = memberSinceLabel(current.createdAt, locale);
+  }
 
   async function setDailyGoal(goal: number) {
-    if (!current || current.dailyGoal === goal) return;
+    if (current === null || current.dailyGoal === goal) {
+      return;
+    }
     setGoalBusy(true);
     try {
       await update(current.id, {
@@ -58,95 +85,165 @@ export default function ProfileHub() {
     100: t("profileHub.goalSerious"),
   };
 
-  return (
-    <div className="proto-page hub-page">
-      <div className="prof-h">
-        {current ? (
-          <Avatar profile={current} size={72} preview={false} />
-        ) : (
-          <div className="avatar">{initial}</div>
-        )}
-        <div>
-          <h1>{current?.name ?? t("profileHub.title")}</h1>
-          <p className="muted">
-            {since ? t("profileHub.memberSince", { date: since }) : user?.email}
-          </p>
-        </div>
-      </div>
+  let avatarNode: ReactNode = <div className="avatar">{initial}</div>;
+  let profileHeading = t("profileHub.title");
+  if (current !== null) {
+    avatarNode = <Avatar profile={current} size={72} preview={false} />;
+    profileHeading = current.name;
+  }
 
-      {profiles.length > 0 ? (
-        <section className="card">
-          <h3>{t("profileHub.profilesTitle")}</h3>
-          <div className="prof-chips">
-            {profiles.map((profile) => (
+  let profileSubline: string | undefined = undefined;
+  if (since !== "") {
+    profileSubline = t("profileHub.memberSince", { date: since });
+  } else if (user !== null) {
+    profileSubline = user.email;
+  }
+
+  let profilesSection: ReactNode = null;
+  if (profiles.length > 0) {
+    profilesSection = (
+      <section className="card">
+        <h3>{t("profileHub.profilesTitle")}</h3>
+        <div className="prof-chips">
+          {profiles.map((profile) => {
+            let chipClassName = "prof-chip";
+            if (current !== null && profile.id === current.id) {
+              chipClassName = "prof-chip on";
+            }
+            return (
               <button
                 key={profile.id}
                 type="button"
-                className={`prof-chip${profile.id === current?.id ? " on" : ""}`}
+                className={chipClassName}
                 onClick={() => select(profile.id)}
               >
                 <Avatar profile={profile} size={40} preview={false} />
                 {profile.name}
               </button>
-            ))}
-            <Link to="/profiles" className="prof-chip add">
-              + {t("profileHub.addProfile")}
-            </Link>
-          </div>
-        </section>
-      ) : null}
+            );
+          })}
+          <Link to="/profiles" className="prof-chip add">
+            + {t("profileHub.addProfile")}
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
-      {courses.length > 0 ? (
-        <section className="card">
-          <h3>{t("profileHub.coursesTitle")}</h3>
-          <div className="row-list">
-            {courses.filter((c) => c.enrolled).map((course) => (
+  let coursesSection: ReactNode = null;
+  if (courses.length > 0) {
+    const enrolledCourses = courses.filter((c) => c.enrolled === true);
+    let currentLevel = "";
+    if (current !== null) {
+      currentLevel = current.level;
+    }
+    coursesSection = (
+      <section className="card">
+        <h3>{t("profileHub.coursesTitle")}</h3>
+        <div className="row-list">
+          {enrolledCourses.map((course) => {
+            let courseTag: ReactNode = null;
+            let chevronChar = "›";
+            if (course.current === true) {
+              courseTag = (
+                <span className="tag brand">{currentLevel} · {t("profileHub.current")}</span>
+              );
+              chevronChar = "✓";
+            } else {
+              courseTag = <span className="tag">{course.masteryPercent}%</span>;
+            }
+            return (
               <button
                 key={course.code}
                 type="button"
                 className="row-list__item"
                 onClick={() => {
-                  if (!course.current) void startCourse(course.code);
+                  if (course.current === false) {
+                    void startCourse(course.code);
+                  }
                 }}
               >
                 <CourseFlag code={course.code} size={28} />
                 {course.name}
-                {course.current ? (
-                  <span className="tag brand">{current?.level} · {t("profileHub.current")}</span>
-                ) : (
-                  <span className="tag">{course.masteryPercent}%</span>
-                )}
+                {courseTag}
                 <span className="row-list__chev" aria-hidden="true">
-                  {course.current ? "✓" : "›"}
+                  {chevronChar}
                 </span>
               </button>
-            ))}
-            <Link to="/courses" className="row-list__item">
-              {t("profileHub.allCourses")}
-              <RowChevron />
-            </Link>
-          </div>
-        </section>
-      ) : null}
+            );
+          })}
+          <Link to="/courses" className="row-list__item">
+            {t("profileHub.allCourses")}
+            <RowChevron />
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
-      {current ? (
-        <section className="card">
-          <h3>{t("profileHub.dailyGoalTitle")}</h3>
-          <div className="seg" role="group" aria-label={t("profileHub.dailyGoalTitle")}>
-            {GOALS.map((goal) => (
+  let dailyGoalSection: ReactNode = null;
+  if (current !== null) {
+    dailyGoalSection = (
+      <section className="card">
+        <h3>{t("profileHub.dailyGoalTitle")}</h3>
+        <div className="seg" role="group" aria-label={t("profileHub.dailyGoalTitle")}>
+          {GOALS.map((goal) => {
+            let goalButtonClassName: string | undefined = undefined;
+            if (current.dailyGoal === goal) {
+              goalButtonClassName = "on";
+            }
+            return (
               <button
                 key={goal}
                 type="button"
-                className={current.dailyGoal === goal ? "on" : undefined}
+                className={goalButtonClassName}
                 disabled={goalBusy}
                 onClick={() => void setDailyGoal(goal)}
               >
                 {goalLabels[goal]} · {goal} XP
               </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  let teacherLink: ReactNode = null;
+  if (user !== null && user.isTeacher === true) {
+    teacherLink = (
+      <Link to="/teacher" className="row-list__item">
+        {t("nav.teacher")}
+        <RowChevron />
+      </Link>
+    );
+  }
+
+  let adminLink: ReactNode = null;
+  if (user !== null && user.isAdmin === true) {
+    adminLink = (
+      <NavLink to="/admin" className="row-list__item">
+        {t("nav.admin")}
+        <RowChevron />
+      </NavLink>
+    );
+  }
+
+  return (
+    <div className="proto-page hub-page">
+      <div className="prof-h">
+        {avatarNode}
+        <div>
+          <h1>{profileHeading}</h1>
+          <p className="muted">{profileSubline}</p>
+        </div>
+      </div>
+
+      {profilesSection}
+
+      {coursesSection}
+
+      {dailyGoalSection}
 
       <section className="card">
         <div className="row-list">
@@ -158,18 +255,8 @@ export default function ProfileHub() {
             {t("nav.mistakes")}
             <RowChevron />
           </Link>
-          {user?.isTeacher ? (
-            <Link to="/teacher" className="row-list__item">
-              {t("nav.teacher")}
-              <RowChevron />
-            </Link>
-          ) : null}
-          {user?.isAdmin ? (
-            <NavLink to="/admin" className="row-list__item">
-              {t("nav.admin")}
-              <RowChevron />
-            </NavLink>
-          ) : null}
+          {teacherLink}
+          {adminLink}
           <button type="button" className="row-list__item row-list__item--danger" onClick={() => void logout()}>
             {t("nav.logout")}
           </button>

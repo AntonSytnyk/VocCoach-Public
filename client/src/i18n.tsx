@@ -2869,8 +2869,16 @@ const DICT: Record<NativeLang, Record<string, string>> = {
 };
 
 function fill(template: string, vars?: Vars) {
-  if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(vars[key] ?? ""));
+  if (vars === undefined) {
+    return template;
+  }
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => {
+    const raw: string | number | null | undefined = vars[key];
+    if (raw === undefined || raw === null) {
+      return "";
+    }
+    return String(raw);
+  });
 }
 
 type I18nValue = {
@@ -2883,10 +2891,10 @@ const I18nContext = createContext<I18nValue | null>(null);
 
 function forgetStoredGuestLang() {
   try {
-    for (const key of GUEST_LANG_KEYS) localStorage.removeItem(key);
-  } catch {
-    /* ignore private-mode storage */
-  }
+    for (const key of GUEST_LANG_KEYS) {
+      localStorage.removeItem(key);
+    }
+  } catch {}
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -2900,9 +2908,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("languagechange", syncGuest);
   }, []);
 
-  const lang = current?.nativeLang
-    ? parseNativeLang(current.nativeLang, detectBrowserLang())
-    : guestLang;
+  let lang: NativeLang = guestLang;
+  if (current !== null && current.nativeLang !== "") {
+    lang = parseNativeLang(current.nativeLang, detectBrowserLang());
+  }
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -2912,8 +2921,23 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => ({
       lang,
       t(key, vars) {
-        const table = DICT[lang] || EN;
-        return fill(table[key] || EN[key] || key, vars);
+        let table: Record<string, string> | undefined = DICT[lang];
+        if (table === undefined) {
+          table = EN;
+        }
+        const localized: string | undefined = table[key];
+        let template: string;
+        if (localized !== undefined && localized !== "") {
+          template = localized;
+        } else {
+          const fallback: string | undefined = EN[key];
+          if (fallback !== undefined && fallback !== "") {
+            template = fallback;
+          } else {
+            template = key;
+          }
+        }
+        return fill(template, vars);
       },
       setUiLang(next) {
         setGuestLang(next);
@@ -2927,7 +2951,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
 export function useT() {
   const value = useContext(I18nContext);
-  if (!value) {
+  if (value === null) {
     throw new Error("useT must be used within I18nProvider");
   }
   return value;

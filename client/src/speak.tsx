@@ -1,42 +1,70 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+function hasSpeechSynthesis() {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return "speechSynthesis" in window;
+}
+
+function getSpeechSynthesis(): SpeechSynthesis | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const synth: SpeechSynthesis | null | undefined = window.speechSynthesis;
+  if (synth === undefined || synth === null) {
+    return null;
+  }
+  return synth;
+}
 
 function voiceLang(courseCode?: string) {
-  return courseCode === "pl" ? "pl-PL" : "en-GB";
+  if (courseCode === "pl") {
+    return "pl-PL";
+  }
+  return "en-GB";
 }
 
 function pickVoice(lang: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const synth = getSpeechSynthesis();
+  if (synth === null) {
+    return null;
+  }
   const prefix = lang.slice(0, 2).toLowerCase();
-  const voices = window.speechSynthesis.getVoices();
-  return (
-    voices.find((voice) => voice.lang === lang) ||
-    voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix)) ||
-    null
-  );
+  const voices = synth.getVoices();
+  const exact = voices.find((voice) => voice.lang === lang);
+  if (exact !== undefined) {
+    return exact;
+  }
+  const partial = voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix));
+  if (partial !== undefined) {
+    return partial;
+  }
+  return null;
 }
 
 export function speak(text: string, courseCode?: string, rate = 0.92) {
   const value = text.trim();
-  if (!value || typeof window === "undefined" || !window.speechSynthesis) {
+  const synth = getSpeechSynthesis();
+  if (value === "" || synth === null) {
     return Promise.resolve();
   }
-  const synth = window.speechSynthesis;
   synth.cancel();
   try {
     synth.resume();
-  } catch {
-    /* iOS leaves the synth paused after cancel() */
-  }
+  } catch {}
   const utterance = new SpeechSynthesisUtterance(value);
   utterance.lang = voiceLang(courseCode);
   utterance.rate = rate;
   const voice = pickVoice(utterance.lang);
-  if (voice) utterance.voice = voice;
+  if (voice !== null) {
+    utterance.voice = voice;
+  }
   return new Promise<void>((resolve) => {
     utterance.onend = () => resolve();
     utterance.onerror = () => resolve();
     synth.speak(utterance);
-    if (synth.paused) {
+    if (synth.paused === true) {
       try {
         synth.resume();
       } catch {
@@ -55,22 +83,23 @@ export function SpeakButton({
   courseCode?: string;
   label?: string;
 }) {
-  const [ready, setReady] = useState(
-    typeof window !== "undefined" && "speechSynthesis" in window,
-  );
+  const [ready, setReady] = useState(hasSpeechSynthesis);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
+    const synth = getSpeechSynthesis();
+    if (synth === null) {
       setReady(false);
       return;
     }
     const refresh = () => setReady(true);
     refresh();
-    window.speechSynthesis.addEventListener("voiceschanged", refresh);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", refresh);
+    synth.addEventListener("voiceschanged", refresh);
+    return () => synth.removeEventListener("voiceschanged", refresh);
   }, []);
 
-  if (!ready || !text.trim()) return null;
+  if (ready === false || text.trim() === "") {
+    return null;
+  }
 
   return (
     <button
@@ -96,10 +125,20 @@ export function Pronounce({
   courseCode?: string;
   large?: boolean;
 }) {
+  let className = "pronounce";
+  if (large === true) {
+    className = "pronounce pronounce-lg";
+  }
+
+  let ipaNode: ReactNode = null;
+  if (ipa !== undefined && ipa !== "") {
+    ipaNode = <span className="ipa">{ipa}</span>;
+  }
+
   return (
-    <span className={large ? "pronounce pronounce-lg" : "pronounce"}>
+    <span className={className}>
       <SpeakButton text={word} courseCode={courseCode} />
-      {ipa ? <span className="ipa">{ipa}</span> : null}
+      {ipaNode}
     </span>
   );
 }

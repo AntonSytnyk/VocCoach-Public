@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useT } from "../i18n";
@@ -16,11 +16,16 @@ export default function Login() {
   const [error, setError] = useState(googleError(params.get("error"), t));
   const [busy, setBusy] = useState(false);
 
-  if (!ready) {
+  let redirectTarget = "/";
+  if (next !== "") {
+    redirectTarget = next;
+  }
+
+  if (ready === false) {
     return <p className="muted auth-loading">{t("auth.loading")}</p>;
   }
-  if (user) {
-    return <Navigate to={next || "/"} replace />;
+  if (user !== null) {
+    return <Navigate to={redirectTarget} replace />;
   }
 
   async function onSubmit(event: FormEvent) {
@@ -29,19 +34,43 @@ export default function Login() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      navigate(next || "/");
+      navigate(redirectTarget);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
+      let message = "";
+      if (err instanceof Error) {
+        message = err.message;
+      }
       if (message === "use_google") {
         setError(t("auth.useGoogle"));
-      } else if (message === "NETWORK" || message === "Request failed" || message.startsWith("Request failed (")) {
+      } else if (
+        message === "NETWORK" ||
+        message === "Request failed" ||
+        message.startsWith("Request failed (") === true
+      ) {
         setError(t("auth.serverDown"));
+      } else if (message !== "") {
+        setError(message);
       } else {
-        setError(message || t("auth.signIn"));
+        setError(t("auth.signIn"));
       }
     } finally {
       setBusy(false);
     }
+  }
+
+  let errorNode: ReactNode = null;
+  if (error !== "") {
+    errorNode = <p className="error">{error}</p>;
+  }
+
+  let submitLabel = t("auth.signInBtn");
+  if (busy === true) {
+    submitLabel = t("auth.signingIn");
+  }
+
+  let registerLink = "/register";
+  if (next !== "") {
+    registerLink = `/register?next=${encodeURIComponent(next)}`;
   }
 
   return (
@@ -71,16 +100,16 @@ export default function Login() {
             autoComplete="current-password"
             required
           />
-          {error ? <p className="error">{error}</p> : null}
+          {errorNode}
           <div className="form-actions">
             <button className="primary" type="submit" disabled={busy}>
-              {busy ? t("auth.signingIn") : t("auth.signInBtn")}
+              {submitLabel}
             </button>
           </div>
         </form>
         <p className="muted small auth-switch">
           {t("auth.newHere")}{" "}
-          <Link to={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}>
+          <Link to={registerLink}>
             {t("auth.createAccount")}
           </Link>
         </p>
@@ -90,7 +119,11 @@ export default function Login() {
 }
 
 function googleError(code: string | null, t: (key: string) => string) {
-  if (code === "google") return t("auth.googleError");
-  if (code === "google_off") return t("auth.googleOff");
+  if (code === "google") {
+    return t("auth.googleError");
+  }
+  if (code === "google_off") {
+    return t("auth.googleOff");
+  }
   return "";
 }

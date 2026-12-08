@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, type ReactNode, useState } from "react";
 import { Avatar, readAvatarFile } from "../avatar";
 import { COURSE_OPTIONS } from "../courses";
 import { CourseFlag } from "../flag";
@@ -33,11 +33,17 @@ export default function Profiles() {
     file: File | undefined,
     setter: (value: string) => void,
   ) {
-    if (!file) return;
+    if (file === undefined) {
+      return;
+    }
     try {
       setter(await readAvatarFile(file));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read image");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Could not read image");
+      }
     }
   }
 
@@ -53,7 +59,11 @@ export default function Profiles() {
       setDailyGoal(10);
       setAvatar("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create profile");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Could not create profile");
+      }
     }
   }
 
@@ -70,17 +80,27 @@ export default function Profiles() {
       });
       setEditingId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update profile");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Could not update profile");
+      }
     }
   }
 
   async function onDelete(id: number) {
-    if (!window.confirm("Delete this profile and all of its words?")) return;
+    if (window.confirm("Delete this profile and all of its words?") === false) {
+      return;
+    }
     setError("");
     try {
       await remove(id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete profile");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Could not delete profile");
+      }
     }
   }
 
@@ -89,9 +109,27 @@ export default function Profiles() {
     setEditName(profile.name);
     setEditLevel(profile.level);
     setEditNativeLang(parseNativeLang(profile.nativeLang, "ru"));
-    setEditCourseCode(profile.courseCode || "en");
-    setEditDailyGoal(profile.dailyGoal || 10);
+    let nextCourseCode = "en";
+    if (profile.courseCode !== "") {
+      nextCourseCode = profile.courseCode;
+    }
+    setEditCourseCode(nextCourseCode);
+    let nextDailyGoal = 10;
+    if (profile.dailyGoal > 0) {
+      nextDailyGoal = profile.dailyGoal;
+    }
+    setEditDailyGoal(nextDailyGoal);
     setEditAvatar(profile.avatar);
+  }
+
+  let newAvatarName = "New";
+  if (name !== "") {
+    newAvatarName = name;
+  }
+
+  let errorNotice: ReactNode = null;
+  if (error !== "") {
+    errorNotice = <p className="error">{error}</p>;
   }
 
   return (
@@ -104,7 +142,7 @@ export default function Profiles() {
         <h2>{t("profiles.new")}</h2>
         <form onSubmit={onCreate}>
           <AvatarPicker
-            name={name || "New"}
+            name={newAvatarName}
             avatar={avatar}
             onFile={(file) => pickFile(file, setAvatar)}
             onClear={() => setAvatar("")}
@@ -149,107 +187,134 @@ export default function Profiles() {
         </form>
       </div>
 
-      {error ? <p className="error">{error}</p> : null}
+      {errorNotice}
 
       <div className="profile-list">
         {profiles.map((profile) => {
           const editing = editingId === profile.id;
+          const isCurrent = current !== null && current.id === profile.id;
+          let cardClassName = "card profile-card";
+          if (isCurrent === true) {
+            cardClassName += " is-current";
+          }
+
+          let cardBody: ReactNode = null;
+          if (editing === true) {
+            let editAvatarName = profile.name;
+            if (editName !== "") {
+              editAvatarName = editName;
+            }
+            cardBody = (
+              <>
+                <AvatarPicker
+                  name={editAvatarName}
+                  avatar={editAvatar}
+                  onFile={(file) => pickFile(file, setEditAvatar)}
+                  onClear={() => setEditAvatar("")}
+                />
+                <div className="grid2">
+                  <div>
+                    <label>{t("profiles.name")}</label>
+                    <input value={editName} onChange={(event) => setEditName(event.target.value)} />
+                  </div>
+                  <div>
+                    <label>{t("profiles.level")}</label>
+                    <select
+                      value={editLevel}
+                      onChange={(event) => setEditLevel(event.target.value as CefrLevel)}
+                    >
+                      {CEFR_LEVELS.map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <label>{t("profiles.native")}</label>
+                <NativeLangPick value={editNativeLang} onChange={setEditNativeLang} />
+                <p className="muted small">{t("profiles.nativeHint")}</p>
+                <label>{t("profiles.goal")}</label>
+                <select
+                  value={editDailyGoal}
+                  onChange={(event) => setEditDailyGoal(Number(event.target.value))}
+                >
+                  {GOALS.map((goal) => (
+                    <option key={goal} value={goal}>
+                      {t("profiles.goalN", { n: goal })}
+                    </option>
+                  ))}
+                </select>
+                <label>{t("profiles.course")}</label>
+                <CoursePick value={editCourseCode} onChange={setEditCourseCode} />
+                <div className="form-actions">
+                  <button className="primary" type="button" onClick={() => void onSave(profile.id)}>
+                    {t("common.save")}
+                  </button>
+                  <button type="button" onClick={() => setEditingId(null)}>
+                    {t("common.cancel")}
+                  </button>
+                </div>
+              </>
+            );
+          } else {
+            let currentTag: ReactNode = null;
+            if (isCurrent === true) {
+              currentTag = <span className="muted small"> · {t("profiles.current")}</span>;
+            }
+            let streakText = "—";
+            if (profile.streak > 0) {
+              streakText = `🔥 ${profile.streak}`;
+            }
+            let shareSection: ReactNode = null;
+            if (isCurrent === true) {
+              shareSection = (
+                <>
+                  <h3>{t("share.boxTitle")}</h3>
+                  <ShareBox />
+                </>
+              );
+            }
+            cardBody = (
+              <>
+                <div className="profile-card-head">
+                  <div className="profile-name">
+                    <Avatar profile={profile} size={88} />
+                    <span>
+                      <strong>{profile.name}</strong>
+                      {currentTag}
+                    </span>
+                  </div>
+                  <span className="badge">{profile.level}</span>
+                </div>
+                <div className="profile-meta">
+                  <span>{profile.nativeLangName}</span>
+                  <span>{streakText}</span>
+                  <span>
+                    {profile.practiceToday}/{profile.dailyGoal}
+                  </span>
+                  <span className="course-mini">
+                    <CourseFlag code={profile.courseCode} size={20} />
+                    {profile.courseName}
+                  </span>
+                  <span>
+                    {profile.wordCount} {t("profiles.words")}
+                  </span>
+                </div>
+                {shareSection}
+                <div className="form-actions">
+                  <button type="button" onClick={() => startEdit(profile)}>
+                    {t("common.edit")}
+                  </button>
+                  <button className="danger" type="button" onClick={() => void onDelete(profile.id)}>
+                    {t("common.delete")}
+                  </button>
+                </div>
+              </>
+            );
+          }
+
           return (
-            <article key={profile.id} className={`card profile-card${current?.id === profile.id ? " is-current" : ""}`}>
-              {editing ? (
-                <>
-                  <AvatarPicker
-                    name={editName || profile.name}
-                    avatar={editAvatar}
-                    onFile={(file) => pickFile(file, setEditAvatar)}
-                    onClear={() => setEditAvatar("")}
-                  />
-                  <div className="grid2">
-                    <div>
-                      <label>{t("profiles.name")}</label>
-                      <input value={editName} onChange={(event) => setEditName(event.target.value)} />
-                    </div>
-                    <div>
-                      <label>{t("profiles.level")}</label>
-                      <select
-                        value={editLevel}
-                        onChange={(event) => setEditLevel(event.target.value as CefrLevel)}
-                      >
-                        {CEFR_LEVELS.map((item) => (
-                          <option key={item}>{item}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <label>{t("profiles.native")}</label>
-                  <NativeLangPick value={editNativeLang} onChange={setEditNativeLang} />
-                  <p className="muted small">{t("profiles.nativeHint")}</p>
-                  <label>{t("profiles.goal")}</label>
-                  <select
-                    value={editDailyGoal}
-                    onChange={(event) => setEditDailyGoal(Number(event.target.value))}
-                  >
-                    {GOALS.map((goal) => (
-                      <option key={goal} value={goal}>
-                        {t("profiles.goalN", { n: goal })}
-                      </option>
-                    ))}
-                  </select>
-                  <label>{t("profiles.course")}</label>
-                  <CoursePick value={editCourseCode} onChange={setEditCourseCode} />
-                  <div className="form-actions">
-                    <button className="primary" type="button" onClick={() => void onSave(profile.id)}>
-                      {t("common.save")}
-                    </button>
-                    <button type="button" onClick={() => setEditingId(null)}>
-                      {t("common.cancel")}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="profile-card-head">
-                    <div className="profile-name">
-                      <Avatar profile={profile} size={88} />
-                      <span>
-                        <strong>{profile.name}</strong>
-                        {current?.id === profile.id ? (
-                          <span className="muted small"> · {t("profiles.current")}</span>
-                        ) : null}
-                      </span>
-                    </div>
-                    <span className="badge">{profile.level}</span>
-                  </div>
-                  <div className="profile-meta">
-                    <span>{profile.nativeLangName}</span>
-                    <span>{profile.streak ? `🔥 ${profile.streak}` : "—"}</span>
-                    <span>
-                      {profile.practiceToday}/{profile.dailyGoal}
-                    </span>
-                    <span className="course-mini">
-                      <CourseFlag code={profile.courseCode} size={20} />
-                      {profile.courseName}
-                    </span>
-                    <span>
-                      {profile.wordCount} {t("profiles.words")}
-                    </span>
-                  </div>
-                  {current?.id === profile.id ? (
-                    <>
-                      <h3>{t("share.boxTitle")}</h3>
-                      <ShareBox />
-                    </>
-                  ) : null}
-                  <div className="form-actions">
-                    <button type="button" onClick={() => startEdit(profile)}>
-                      {t("common.edit")}
-                    </button>
-                    <button className="danger" type="button" onClick={() => void onDelete(profile.id)}>
-                      {t("common.delete")}
-                    </button>
-                  </div>
-                </>
-              )}
+            <article key={profile.id} className={cardClassName}>
+              {cardBody}
             </article>
           );
         })}
@@ -261,17 +326,23 @@ export default function Profiles() {
 function CoursePick({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   return (
     <div className="course-pick">
-      {COURSE_OPTIONS.map((course) => (
-        <button
-          key={course.code}
-          type="button"
-          className={`course-pick-btn${value === course.code ? " selected" : ""}`}
-          onClick={() => onChange(course.code)}
-        >
-          <CourseFlag code={course.code} size={22} />
-          {course.name}
-        </button>
-      ))}
+      {COURSE_OPTIONS.map((course) => {
+        let buttonClassName = "course-pick-btn";
+        if (value === course.code) {
+          buttonClassName += " selected";
+        }
+        return (
+          <button
+            key={course.code}
+            type="button"
+            className={buttonClassName}
+            onClick={() => onChange(course.code)}
+          >
+            <CourseFlag code={course.code} size={22} />
+            {course.name}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -288,19 +359,33 @@ function AvatarPicker({
   onClear: () => void;
 }) {
   const { t } = useT();
+  let deleteButton: ReactNode = null;
+  if (avatar !== "") {
+    deleteButton = (
+      <button type="button" onClick={onClear}>
+        {t("common.delete")}
+      </button>
+    );
+  }
   return (
     <div className="avatar-picker">
       <Avatar profile={{ name, avatar }} size={120} />
       <div>
         <label className="file-btn">
           {t("profiles.photo")}
-          <input type="file" accept="image/*" onChange={(event) => onFile(event.target.files?.[0])} />
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              let pickedFile: File | undefined = undefined;
+              if (event.target.files !== null && event.target.files.length > 0) {
+                pickedFile = event.target.files[0];
+              }
+              onFile(pickedFile);
+            }}
+          />
         </label>
-        {avatar ? (
-          <button type="button" onClick={onClear}>
-            {t("common.delete")}
-          </button>
-        ) : null}
+        {deleteButton}
         <p className="muted small">{t("profiles.tapPhoto")}</p>
       </div>
     </div>

@@ -10,15 +10,17 @@ const WEEK_KEYS = [
   "dash.weekTue",
 ];
 
-/** Wednesday = 0 … Tuesday = 6 (как в prototype.html). */
 export function weekDayIndex(date = new Date()) {
   return (date.getDay() + 4) % 7;
 }
 
 export function weekStreakOn(streak: number, practicedToday: boolean, date = new Date()) {
   const today = weekDayIndex(date);
-  const on = Array(7).fill(false);
-  let left = practicedToday ? streak : Math.max(0, streak - 1);
+  const on: boolean[] = Array(7).fill(false);
+  let left = Math.max(0, streak - 1);
+  if (practicedToday === true) {
+    left = streak;
+  }
   for (let i = today; i >= 0 && left > 0; i--) {
     on[i] = true;
     left--;
@@ -42,12 +44,15 @@ export default function WeekStreak({
       {WEEK_KEYS.map((key, index) => {
         const isToday = index === today;
         const lit = on[index];
+        let dayClass = "day";
+        if (lit === true) {
+          dayClass += " on";
+        }
+        if (isToday === true) {
+          dayClass += " today";
+        }
         return (
-          <div
-            key={key}
-            role="listitem"
-            className={`day${lit ? " on" : ""}${isToday ? " today" : ""}`}
-          >
+          <div key={key} role="listitem" className={dayClass}>
             <i aria-hidden="true">🔥</i>
             <span>{t(key)}</span>
           </div>

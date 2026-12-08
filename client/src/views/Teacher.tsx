@@ -7,7 +7,7 @@ export default function Teacher() {
   const { user } = useAuth();
   const { t } = useT();
 
-  if (!user?.isTeacher) {
+  if (user === null || user.isTeacher === false) {
     return <Navigate to="/" replace />;
   }
 

@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { useT } from "./i18n";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
@@ -6,13 +6,31 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
 export function PasswordField(props: Props) {
   const { t } = useT();
   const [visible, setVisible] = useState(false);
-  const label = visible ? t("auth.hidePassword") : t("auth.showPassword");
+
+  let label: string;
+  let inputType: string;
+  let icon: ReactNode;
+  if (visible === true) {
+    label = t("auth.hidePassword");
+    inputType = "text";
+    icon = <EyeOff />;
+  } else {
+    label = t("auth.showPassword");
+    inputType = "password";
+    icon = <Eye />;
+  }
 
   return (
     <div className="password-field">
-      <input {...props} type={visible ? "text" : "password"} />
-      <button type="button" className="password-toggle" onClick={() => setVisible((open) => !open)} aria-label={label} title={label}>
-        {visible ? <EyeOff /> : <Eye />}
+      <input {...props} type={inputType} />
+      <button
+        type="button"
+        className="password-toggle"
+        onClick={() => setVisible((open) => open === false)}
+        aria-label={label}
+        title={label}
+      >
+        {icon}
       </button>
     </div>
   );

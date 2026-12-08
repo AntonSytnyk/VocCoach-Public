@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
 import { Mascot } from "../mascot";
@@ -111,25 +112,41 @@ type Props = {
 export default function LearningPath({ nodes, mascotLine, mascotMood = "idle" }: Props) {
   const { t } = useT();
 
+  let coachNode: ReactNode = null;
+  if (mascotLine !== undefined && mascotLine !== "") {
+    coachNode = (
+      <div className="learning-path__coach">
+        <Mascot mood={mascotMood} size={72} />
+        <p>{mascotLine}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="learning-path">
-      {mascotLine ? (
-        <div className="learning-path__coach">
-          <Mascot mood={mascotMood} size={72} />
-          <p>{mascotLine}</p>
-        </div>
-      ) : null}
+      {coachNode}
       <div className="learning-path__track">
         <div className="learning-path__spine" aria-hidden="true" />
         <ol className="learning-path__list">
           {nodes.map((node, index) => {
-            const side = index % 2 === 0 ? "left" : "right";
+            let side = "right";
+            if (index % 2 === 0) {
+              side = "left";
+            }
+            let ariaCurrent: "step" | undefined = undefined;
+            if (node.state === "active") {
+              ariaCurrent = "step";
+            }
+            let hintNode: ReactNode = null;
+            if (node.hintKey !== undefined && node.hintKey !== "") {
+              hintNode = <span className="path-node__hint">{t(node.hintKey, node.hintVars)}</span>;
+            }
             return (
               <li key={node.id} className={`learning-path__row is-${side}`}>
                 <Link
                   to={node.to}
                   className={`path-node path-node--${node.state}`}
-                  aria-current={node.state === "active" ? "step" : undefined}
+                  aria-current={ariaCurrent}
                 >
                   <span className="path-node__ring">
                     <span className="path-node__icon">
@@ -138,9 +155,7 @@ export default function LearningPath({ nodes, mascotLine, mascotMood = "idle" }:
                   </span>
                   <span className="path-node__text">
                     <span className="path-node__title">{t(node.titleKey)}</span>
-                    {node.hintKey ? (
-                      <span className="path-node__hint">{t(node.hintKey, node.hintVars)}</span>
-                    ) : null}
+                    {hintNode}
                   </span>
                 </Link>
               </li>

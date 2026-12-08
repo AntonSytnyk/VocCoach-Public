@@ -24,10 +24,10 @@ import ProfileHub from "./views/ProfileHub";
 function RequireAuth() {
   const { user, ready } = useAuth();
   const { t } = useT();
-  if (!ready) {
+  if (ready === false) {
     return <p className="muted auth-loading">{t("auth.loading")}</p>;
   }
-  if (!user) {
+  if (user === null) {
     return <Navigate to="/login" replace />;
   }
   return <Outlet />;

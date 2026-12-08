@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
@@ -35,21 +35,40 @@ export default function Walkthrough() {
 
   const close = useCallback(
     (done: boolean) => {
-      // Mark done only so auto-open won't fire again; manual open always works.
-      if (user && done) markWalkthroughDone(user.id);
+      if (user !== null && done === true) {
+        markWalkthroughDone(user.id);
+      }
       setOpen(false);
       setStep(0);
     },
     [user],
   );
 
+  let userId: number | null = null;
+  if (user !== null) {
+    userId = user.id;
+  }
+  let currentId: number | null = null;
+  if (current !== null) {
+    currentId = current.id;
+  }
+
   useEffect(() => {
-    if (!user || !ready || !current || offeredRef.current) return;
-    if (isWalkthroughDone(user.id)) return;
+    if (
+      user === null ||
+      ready === false ||
+      current === null ||
+      offeredRef.current === true
+    ) {
+      return;
+    }
+    if (isWalkthroughDone(user.id) === true) {
+      return;
+    }
     offeredRef.current = true;
     const timer = window.setTimeout(openTour, 800);
     return () => window.clearTimeout(timer);
-  }, [user?.id, ready, current?.id, openTour]);
+  }, [userId, ready, currentId, openTour]);
 
   useEffect(() => {
     function onReplay() {
@@ -60,7 +79,9 @@ export default function Walkthrough() {
   }, [openTour]);
 
   useEffect(() => {
-    if (!open) return;
+    if (open === false) {
+      return;
+    }
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -68,11 +89,51 @@ export default function Walkthrough() {
     };
   }, [open]);
 
-  if (!open || !user) return null;
+  if (open === false || user === null) {
+    return null;
+  }
 
   const total = STEPS.length;
   const currentStep = STEPS[step];
   const last = step === total - 1;
+
+  let mascotMood: "cheer" | "idle" = "idle";
+  if (last === true) {
+    mascotMood = "cheer";
+  }
+
+  let backAction: ReactNode;
+  if (step > 0) {
+    backAction = (
+      <button type="button" className="button" onClick={() => setStep((s) => s - 1)}>
+        {t("walkthrough.back")}
+      </button>
+    );
+  } else {
+    backAction = <span className="walkthrough__actions-spacer" aria-hidden="true" />;
+  }
+
+  let primaryAction: ReactNode;
+  if (last === true) {
+    primaryAction = (
+      <button
+        type="button"
+        className="button primary"
+        onClick={() => {
+          close(true);
+          navigate("/practice?mode=gap");
+        }}
+      >
+        {t("walkthrough.finish")}
+      </button>
+    );
+  } else {
+    primaryAction = (
+      <button type="button" className="button primary" onClick={() => setStep((s) => s + 1)}>
+        {t("walkthrough.next")}
+      </button>
+    );
+  }
 
   return createPortal(
     <div className="walkthrough" role="presentation">
@@ -98,39 +159,22 @@ export default function Walkthrough() {
           </button>
         </div>
         <div className="walkthrough__mascot">
-          <Mascot mood={last ? "cheer" : "idle"} size={80} />
+          <Mascot mood={mascotMood} size={80} />
         </div>
         <h2 id="walkthrough-title" className="walkthrough__title">{t(currentStep.titleKey)}</h2>
         <p className="walkthrough__body">{t(currentStep.bodyKey)}</p>
         <div className="walkthrough__dots" aria-hidden="true">
-          {STEPS.map((_, index) => (
-            <span key={index} className={index === step ? "is-on" : undefined} />
-          ))}
+          {STEPS.map((_, index) => {
+            let dotClass: string | undefined = undefined;
+            if (index === step) {
+              dotClass = "is-on";
+            }
+            return <span key={index} className={dotClass} />;
+          })}
         </div>
         <div className="walkthrough__actions">
-          {step > 0 ? (
-            <button type="button" className="button" onClick={() => setStep((s) => s - 1)}>
-              {t("walkthrough.back")}
-            </button>
-          ) : (
-            <span className="walkthrough__actions-spacer" aria-hidden="true" />
-          )}
-          {last ? (
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => {
-                close(true);
-                navigate("/practice?mode=gap");
-              }}
-            >
-              {t("walkthrough.finish")}
-            </button>
-          ) : (
-            <button type="button" className="button primary" onClick={() => setStep((s) => s + 1)}>
-              {t("walkthrough.next")}
-            </button>
-          )}
+          {backAction}
+          {primaryAction}
         </div>
       </div>
     </div>,

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { CourseFlag } from "../flag";
 import { useT } from "../i18n";
 import { useProfile } from "../profile";
-import type { MistakeList } from "../types";
+import type { MistakeList, WeakWord } from "../types";
 import WeekStreak from "./WeekStreak";
 import XpRing from "./XpRing";
 
@@ -13,18 +13,75 @@ export default function DayRail() {
   const { current } = useProfile();
   const [mistakes, setMistakes] = useState<MistakeList | null>(null);
 
+  let currentId: number | null = null;
+  let currentCourseCode: string | null = null;
+  if (current !== null) {
+    currentId = current.id;
+    currentCourseCode = current.courseCode;
+  }
+
   useEffect(() => {
     api.getMistakes().then(setMistakes).catch(() => setMistakes(null));
-  }, [current?.id, current?.courseCode]);
+  }, [currentId, currentCourseCode]);
 
-  if (!current) return null;
+  if (current === null) {
+    return null;
+  }
 
-  const goal = current.dailyGoal || 10;
-  const today = current.practiceToday ?? 0;
-  const streak = current.streak ?? 0;
+  let goal = 10;
+  if (current.dailyGoal > 0) {
+    goal = current.dailyGoal;
+  }
+
+  let today = 0;
+  if (current.practiceToday !== undefined && current.practiceToday !== null) {
+    today = current.practiceToday;
+  }
+
+  let streak = 0;
+  if (current.streak !== undefined && current.streak !== null) {
+    streak = current.streak;
+  }
+
   const left = Math.max(0, goal - today);
-  const weak = mistakes?.words.slice(0, 3) ?? [];
+
+  let weak: WeakWord[] = [];
+  if (mistakes !== null) {
+    weak = mistakes.words.slice(0, 3);
+  }
+
   const practicedToday = today > 0;
+
+  let goalMessage = t("dash.goalDone");
+  if (left > 0) {
+    goalMessage = t("dash.railGoalLesson", { n: left });
+  }
+
+  let weakSection: ReactNode = null;
+  if (weak.length > 0) {
+    weakSection = (
+      <section className="card rail-card">
+        <h3>{t("dash.railWeak")}</h3>
+        <ul className="mini-list">
+          {weak.map((word) => {
+            let meaning = word.definition;
+            if (word.translation !== "") {
+              meaning = word.translation;
+            }
+            return (
+              <li key={word.id}>
+                <span>{word.word}</span>
+                <span>{meaning}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <Link className="button rail-card__cta" to="/practice?mode=weak">
+          {t("dash.railWeakCta")}
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <aside className="app-day-rail rail" aria-label={t("dash.railLabel")}>
@@ -47,9 +104,7 @@ export default function DayRail() {
         <h3>{t("dash.railGoal")}</h3>
         <div className="goal-row">
           <XpRing value={today} goal={goal} size={72} label={`/${goal} XP`} />
-          <p className="muted small">
-            {left > 0 ? t("dash.railGoalLesson", { n: left }) : t("dash.goalDone")}
-          </p>
+          <p className="muted small">{goalMessage}</p>
         </div>
       </section>
 
@@ -62,22 +117,7 @@ export default function DayRail() {
         </p>
       </section>
 
-      {weak.length > 0 ? (
-        <section className="card rail-card">
-          <h3>{t("dash.railWeak")}</h3>
-          <ul className="mini-list">
-            {weak.map((word) => (
-              <li key={word.id}>
-                <span>{word.word}</span>
-                <span>{word.translation || word.definition}</span>
-              </li>
-            ))}
-          </ul>
-          <Link className="button rail-card__cta" to="/practice?mode=weak">
-            {t("dash.railWeakCta")}
-          </Link>
-        </section>
-      ) : null}
+      {weakSection}
 
       <section className="card rail-card">
         <h3>{t("dash.railAddTitle")}</h3>

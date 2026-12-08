@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
 
@@ -101,26 +102,63 @@ export default function LessonPath({ nodes }: { nodes: LessonNode[] }) {
     <ol className="lesson-path">
       {nodes.map((node, index) => {
         const x = PATH_X[index % PATH_X.length];
-        const side = x > 0 ? "r" : "l";
+        let side = "l";
+        if (x > 0) {
+          side = "r";
+        }
         const label = t(node.titleKey, node.titleVars);
-        const className = [
-          "lesson-path__item",
-          node.state === "current" ? "is-current" : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
+        let className = "lesson-path__item";
+        if (node.state === "current") {
+          className = "lesson-path__item is-current";
+        }
+
+        let popNode: ReactNode = null;
+        if (node.state === "current") {
+          let popKey = "dash.pathContinue";
+          if (index === 0) {
+            popKey = "dash.pathStart";
+          }
+          popNode = <div className="node-pop">{t(popKey)}</div>;
+        }
 
         const inner = (
           <>
-            {node.state === "current" ? (
-              <div className="node-pop">{t(index === 0 ? "dash.pathStart" : "dash.pathContinue")}</div>
-            ) : null}
+            {popNode}
             <span className={`node ${node.state}`}>
               <NodeIcon kind={node.kind} state={node.state} />
             </span>
             <span className="node-label">{label}</span>
           </>
         );
+
+        let hitNode: ReactNode;
+        if (node.state === "locked") {
+          hitNode = (
+            <button
+              type="button"
+              className="lesson-path__hit"
+              aria-label={`${label}: ${t("dash.pathLocked")}`}
+              onClick={() => undefined}
+              disabled
+            >
+              {inner}
+            </button>
+          );
+        } else {
+          let stateLabel = t("dash.pathCurrent");
+          if (node.state === "done") {
+            stateLabel = t("dash.pathDone");
+          }
+          hitNode = (
+            <Link
+              to={node.to}
+              className="lesson-path__hit"
+              aria-label={`${label}: ${stateLabel}`}
+            >
+              {inner}
+            </Link>
+          );
+        }
 
         return (
           <li
@@ -129,25 +167,7 @@ export default function LessonPath({ nodes }: { nodes: LessonNode[] }) {
             style={{ ["--x" as string]: x }}
             data-side={side}
           >
-            {node.state === "locked" ? (
-              <button
-                type="button"
-                className="lesson-path__hit"
-                aria-label={`${label}: ${t("dash.pathLocked")}`}
-                onClick={() => undefined}
-                disabled
-              >
-                {inner}
-              </button>
-            ) : (
-              <Link
-                to={node.to}
-                className="lesson-path__hit"
-                aria-label={`${label}: ${node.state === "done" ? t("dash.pathDone") : t("dash.pathCurrent")}`}
-              >
-                {inner}
-              </Link>
-            )}
+            {hitNode}
           </li>
         );
       })}
@@ -155,7 +175,6 @@ export default function LessonPath({ nodes }: { nodes: LessonNode[] }) {
   );
 }
 
-/** Build a Duolingo-style path from mastery progress (0–6 nodes). */
 export function buildLessonNodes(unitDone: number): LessonNode[] {
   const defs: { id: string; kind: LessonNodeKind; titleKey: string; titleVars?: Record<string, string | number> }[] = [
     { id: "l1", kind: "lesson", titleKey: "dash.pathLesson", titleVars: { n: 1 } },
@@ -169,14 +188,17 @@ export function buildLessonNodes(unitDone: number): LessonNode[] {
   const current = Math.min(Math.max(0, unitDone), defs.length - 1);
   return defs.map((def, i) => {
     let state: LessonNodeState = "locked";
-    if (i < current) state = "done";
-    else if (i === current) state = "current";
-    const to =
-      def.kind === "review"
-        ? "/practice?mode=weak"
-        : def.kind === "trophy"
-          ? "/progress"
-          : "/practice?mode=lesson";
+    if (i < current) {
+      state = "done";
+    } else if (i === current) {
+      state = "current";
+    }
+    let to = "/practice?mode=lesson";
+    if (def.kind === "review") {
+      to = "/practice?mode=weak";
+    } else if (def.kind === "trophy") {
+      to = "/progress";
+    }
     return { ...def, state, to };
   });
 }

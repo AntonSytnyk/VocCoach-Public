@@ -9,10 +9,17 @@ export function GoogleButton({
 }) {
   const { t } = useT();
   const params = new URLSearchParams();
-  if (nativeLang) params.set("nativeLang", nativeLang);
-  if (from) params.set("from", from);
+  if (nativeLang !== undefined && nativeLang !== "") {
+    params.set("nativeLang", nativeLang);
+  }
+  if (from !== undefined) {
+    params.set("from", from);
+  }
   const query = params.toString();
-  const href = query ? `/api/auth/google?${query}` : "/api/auth/google";
+  let href = "/api/auth/google";
+  if (query !== "") {
+    href = `/api/auth/google?${query}`;
+  }
 
   return (
     <>

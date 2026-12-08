@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -17,8 +17,15 @@ const LOCALE: Record<string, string> = {
 
 function formatAccountCreated(iso: string, lang: string) {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(LOCALE[lang] || "en-GB", {
+  if (Number.isNaN(date.getTime()) === true) {
+    return "";
+  }
+  const mappedLocale: string | undefined = LOCALE[lang];
+  let locale = "en-GB";
+  if (mappedLocale !== undefined && mappedLocale !== "") {
+    locale = mappedLocale;
+  }
+  return date.toLocaleString(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -28,12 +35,29 @@ function formatAccountCreated(iso: string, lang: string) {
 }
 
 function mapAdminError(message: string, t: (key: string) => string) {
-  if (message.includes("own admin")) return t("admin.err.selfDemote");
-  if (message.includes("At least one admin")) return t("admin.err.lastAdmin");
-  if (message.includes("User not found")) return t("admin.err.notFound");
-  if (message.includes("bootstrap admin")) return t("admin.err.bootstrap");
-  if (message.includes("valid email")) return t("admin.err.badEmail");
+  if (message.includes("own admin") === true) {
+    return t("admin.err.selfDemote");
+  }
+  if (message.includes("At least one admin") === true) {
+    return t("admin.err.lastAdmin");
+  }
+  if (message.includes("User not found") === true) {
+    return t("admin.err.notFound");
+  }
+  if (message.includes("bootstrap admin") === true) {
+    return t("admin.err.bootstrap");
+  }
+  if (message.includes("valid email") === true) {
+    return t("admin.err.badEmail");
+  }
   return message;
+}
+
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return String(err);
 }
 
 export default function Admin() {
@@ -53,8 +77,12 @@ export default function Admin() {
   const [analyticsCampaign, setAnalyticsCampaign] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const tab: AdminTab =
-    tabParam === "analytics" ? "analytics" : tabParam === "teachers" ? "teachers" : "team";
+  let tab: AdminTab = "team";
+  if (tabParam === "analytics") {
+    tab = "analytics";
+  } else if (tabParam === "teachers") {
+    tab = "teachers";
+  }
 
   function selectTab(next: AdminTab) {
     const params = new URLSearchParams(searchParams);
@@ -93,7 +121,7 @@ export default function Admin() {
     try {
       await loadUsers(search);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   }
 
@@ -110,7 +138,7 @@ export default function Admin() {
       await loadOverview();
       await loadUsers(email);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       setRoleError(mapAdminError(message, t));
     } finally {
       setAddBusy(false);
@@ -125,7 +153,7 @@ export default function Admin() {
       await loadOverview();
       await loadUsers(search);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       setRoleError(mapAdminError(message, t));
     }
   }
@@ -135,67 +163,145 @@ export default function Admin() {
     setBusyId(account.id);
     try {
       const { user: updated } = await api.setAdminUserRoles(account.id, patch);
-      setAccounts((list) => list.map((row) => (row.id === updated.id ? updated : row)));
+      setAccounts((list) =>
+        list.map((row) => {
+          if (row.id === updated.id) {
+            return updated;
+          }
+          return row;
+        }),
+      );
       await loadOverview();
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessage(err);
       setRoleError(mapAdminError(message, t));
     } finally {
       setBusyId(null);
     }
   }
 
-  if (!user?.isAdmin) {
+  if (user === null || user.isAdmin === false) {
     return <Navigate to="/" replace />;
   }
 
-  if (error && !data) {
+  if (error !== "" && data === null) {
     return <div className="card empty">{error}</div>;
   }
 
-  if (!data) {
+  if (data === null) {
     return <p className="muted">{t("common.loading")}</p>;
   }
 
-  return (
-    <>
-      <div className="eyebrow">{t("admin.eyebrow")}</div>
-      <h1>{t("admin.title")}</h1>
-      <p className="muted">{t("admin.hint")}</p>
+  let teamTabClass = "";
+  if (tab === "team") {
+    teamTabClass = "selected";
+  }
+  let analyticsTabClass = "";
+  if (tab === "analytics") {
+    analyticsTabClass = "selected";
+  }
+  let teachersTabClass = "";
+  if (tab === "teachers") {
+    teachersTabClass = "selected";
+  }
 
-      <div className="view-toggle admin-tabs" role="tablist" aria-label={t("admin.tabsLabel")}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "team"}
-          className={tab === "team" ? "selected" : ""}
-          onClick={() => selectTab("team")}
-        >
-          {t("admin.tabTeam")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "analytics"}
-          className={tab === "analytics" ? "selected" : ""}
-          onClick={() => selectTab("analytics")}
-        >
-          {t("admin.tabAnalytics")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "teachers"}
-          className={tab === "teachers" ? "selected" : ""}
-          onClick={() => selectTab("teachers")}
-        >
-          {t("admin.tabTeachers")}
-        </button>
-      </div>
+  let tabPanel: ReactNode = null;
+  if (tab === "teachers") {
+    tabPanel = <AdminTeachers />;
+  } else if (tab === "analytics") {
+    let analyticsContent: ReactNode = null;
+    if (analytics !== null) {
+      let campaignsTable: ReactNode = null;
+      if (analytics.campaigns.length > 0) {
+        campaignsTable = (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>{t("admin.analyticsCampaignCol")}</th>
+                <th>{t("admin.analyticsSignups")}</th>
+                <th>{t("admin.analyticsActivated")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {analytics.campaigns.map((row) => (
+                <tr key={row.campaign}>
+                  <td>{row.campaign}</td>
+                  <td>{row.signups}</td>
+                  <td>{row.practiced}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        );
+      }
 
-      {tab === "teachers" ? (
-        <AdminTeachers />
-      ) : tab === "analytics" ? (
+      let recentSignupsSection: ReactNode = null;
+      if (analytics.recentSignups.length > 0) {
+        recentSignupsSection = (
+          <>
+            <h3 className="admin-subtitle">{t("admin.analyticsRecent")}</h3>
+            <ul className="admin-signup-list">
+              {analytics.recentSignups.map((row) => {
+                let campaignTag: ReactNode = null;
+                if (row.campaign !== null && row.campaign !== "") {
+                  campaignTag = <span className="admin-signup-tag">{row.campaign}</span>;
+                }
+                let statusClassName = "admin-signup-status muted small";
+                let statusText = t("admin.analyticsNoPractice");
+                if (row.practiced === true) {
+                  statusClassName = "admin-signup-status ok";
+                  statusText = t("admin.analyticsDidPractice");
+                }
+                return (
+                  <li key={row.email}>
+                    <div className="admin-user-main">
+                      <strong>{row.name}</strong>
+                      <span className="muted small">{row.email}</span>
+                      {campaignTag}
+                    </div>
+                    <div className="admin-signup-meta">
+                      <time className="muted small" dateTime={row.createdAt}>
+                        {formatAccountCreated(row.createdAt, lang)}
+                      </time>
+                      <span className={statusClassName}>{statusText}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        );
+      }
+
+      analyticsContent = (
+        <>
+          <div className="admin-metrics">
+            <article className="admin-metric">
+              <strong>{analytics.landings}</strong>
+              <span className="muted">{t("admin.analyticsLandings")}</span>
+            </article>
+            <article className="admin-metric">
+              <strong>{analytics.signups}</strong>
+              <span className="muted">{t("admin.analyticsSignups")}</span>
+            </article>
+            <article className="admin-metric">
+              <strong>{analytics.activatedPractice}</strong>
+              <span className="muted">{t("admin.analyticsActivated")}</span>
+            </article>
+            <article className="admin-metric">
+              <strong>{analytics.activationRate}%</strong>
+              <span className="muted">{t("admin.analyticsActivationRate")}</span>
+            </article>
+          </div>
+          {campaignsTable}
+          {recentSignupsSection}
+        </>
+      );
+    } else {
+      analyticsContent = <p className="muted small">{t("admin.analyticsEmpty")}</p>;
+    }
+
+    tabPanel = (
       <div className="card admin-tab-panel">
         <h2>{t("admin.analyticsTitle")}</h2>
         <p className="muted small">{t("admin.analyticsHint")}</p>
@@ -213,7 +319,14 @@ export default function Admin() {
               min={1}
               max={90}
               value={analyticsDays}
-              onChange={(event) => setAnalyticsDays(Number(event.target.value) || 7)}
+              onChange={(event) => {
+                const parsedDays = Number(event.target.value);
+                if (Number.isNaN(parsedDays) === true || parsedDays === 0) {
+                  setAnalyticsDays(7);
+                } else {
+                  setAnalyticsDays(parsedDays);
+                }
+              }}
             />
           </label>
           <label className="admin-field admin-field-grow">
@@ -229,209 +342,225 @@ export default function Admin() {
             {t("admin.analyticsRefresh")}
           </button>
         </form>
-        {analytics ? (
-          <>
-            <div className="admin-metrics">
-              <article className="admin-metric">
-                <strong>{analytics.landings}</strong>
-                <span className="muted">{t("admin.analyticsLandings")}</span>
-              </article>
-              <article className="admin-metric">
-                <strong>{analytics.signups}</strong>
-                <span className="muted">{t("admin.analyticsSignups")}</span>
-              </article>
-              <article className="admin-metric">
-                <strong>{analytics.activatedPractice}</strong>
-                <span className="muted">{t("admin.analyticsActivated")}</span>
-              </article>
-              <article className="admin-metric">
-                <strong>{analytics.activationRate}%</strong>
-                <span className="muted">{t("admin.analyticsActivationRate")}</span>
-              </article>
-            </div>
-            {analytics.campaigns.length > 0 ? (
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{t("admin.analyticsCampaignCol")}</th>
-                    <th>{t("admin.analyticsSignups")}</th>
-                    <th>{t("admin.analyticsActivated")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {analytics.campaigns.map((row) => (
-                    <tr key={row.campaign}>
-                      <td>{row.campaign}</td>
-                      <td>{row.signups}</td>
-                      <td>{row.practiced}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : null}
-            {analytics.recentSignups.length > 0 ? (
-              <>
-                <h3 className="admin-subtitle">{t("admin.analyticsRecent")}</h3>
-                <ul className="admin-signup-list">
-                  {analytics.recentSignups.map((row) => (
-                    <li key={row.email}>
-                      <div className="admin-user-main">
-                        <strong>{row.name}</strong>
-                        <span className="muted small">{row.email}</span>
-                        {row.campaign ? (
-                          <span className="admin-signup-tag">{row.campaign}</span>
-                        ) : null}
-                      </div>
-                      <div className="admin-signup-meta">
-                        <time className="muted small" dateTime={row.createdAt}>
-                          {formatAccountCreated(row.createdAt, lang)}
-                        </time>
-                        <span
-                          className={
-                            row.practiced ? "admin-signup-status ok" : "admin-signup-status muted small"
-                          }
-                        >
-                          {row.practiced ? t("admin.analyticsDidPractice") : t("admin.analyticsNoPractice")}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </>
-        ) : (
-          <p className="muted small">{t("admin.analyticsEmpty")}</p>
-        )}
+        {analyticsContent}
       </div>
-      ) : (
+    );
+  } else {
+    let addAdminButtonLabel = t("admin.addAdminBtn");
+    if (addBusy === true) {
+      addAdminButtonLabel = t("common.loading");
+    }
+
+    let addOkNotice: ReactNode = null;
+    if (addOk !== "") {
+      addOkNotice = <p className="muted small">{addOk}</p>;
+    }
+
+    let roleErrorNotice: ReactNode = null;
+    if (roleError !== "") {
+      roleErrorNotice = <p className="error">{roleError}</p>;
+    }
+
+    let noUsersNotice: ReactNode = null;
+    if (accounts.length === 0) {
+      noUsersNotice = <p className="muted small">{t("admin.noUsers")}</p>;
+    }
+
+    let pendingAdminsSection: ReactNode = null;
+    if (data.pendingAdmins.length > 0) {
+      pendingAdminsSection = (
+        <>
+          <h3 className="admin-subtitle">{t("admin.pendingTitle")}</h3>
+          <p className="muted small">{t("admin.pendingHint")}</p>
+          <ul className="admin-list admin-pending-list">
+            {data.pendingAdmins.map((row) => (
+              <li key={row.email}>
+                <div>
+                  <strong>{row.email}</strong>
+                  <span className="muted small">{t("admin.pendingBadge")}</span>
+                </div>
+                <button type="button" className="button" onClick={() => revokePending(row.email)}>
+                  {t("admin.revokePending")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      );
+    }
+
+    tabPanel = (
       <>
-      <div className="admin-grid admin-tab-panel">
-        <article className="card admin-stat">
-          <strong>{data.users}</strong>
-          <span className="muted">{t("admin.users")}</span>
-        </article>
-        <article className="card admin-stat">
-          <strong>{data.profiles}</strong>
-          <span className="muted">{t("admin.profiles")}</span>
-        </article>
-        <article className="card admin-stat">
-          <strong>{data.words}</strong>
-          <span className="muted">{t("admin.words")}</span>
-        </article>
-      </div>
+        <div className="admin-grid admin-tab-panel">
+          <article className="card admin-stat">
+            <strong>{data.users}</strong>
+            <span className="muted">{t("admin.users")}</span>
+          </article>
+          <article className="card admin-stat">
+            <strong>{data.profiles}</strong>
+            <span className="muted">{t("admin.profiles")}</span>
+          </article>
+          <article className="card admin-stat">
+            <strong>{data.words}</strong>
+            <span className="muted">{t("admin.words")}</span>
+          </article>
+        </div>
 
-      <div className="card" style={{ marginTop: 18 }}>
-        <h2>{t("admin.addAdminTitle")}</h2>
-        <p className="muted small">{t("admin.addAdminHint")}</p>
-        <form className="admin-search" onSubmit={onAddAdmin}>
-          <input
-            type="email"
-            value={addEmail}
-            onChange={(event) => setAddEmail(event.target.value)}
-            placeholder={t("admin.addAdminEmail")}
-            aria-label={t("admin.addAdminEmail")}
-            required
-          />
-          <button type="submit" className="button primary" disabled={addBusy}>
-            {addBusy ? t("common.loading") : t("admin.addAdminBtn")}
-          </button>
-        </form>
-        {addOk ? <p className="muted small">{addOk}</p> : null}
-      </div>
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>{t("admin.addAdminTitle")}</h2>
+          <p className="muted small">{t("admin.addAdminHint")}</p>
+          <form className="admin-search" onSubmit={onAddAdmin}>
+            <input
+              type="email"
+              value={addEmail}
+              onChange={(event) => setAddEmail(event.target.value)}
+              placeholder={t("admin.addAdminEmail")}
+              aria-label={t("admin.addAdminEmail")}
+              required
+            />
+            <button type="submit" className="button primary" disabled={addBusy}>
+              {addAdminButtonLabel}
+            </button>
+          </form>
+          {addOkNotice}
+        </div>
 
-      <div className="card" style={{ marginTop: 18 }}>
-        <h2>{t("admin.manageTitle")}</h2>
-        <p className="muted small">{t("admin.manageHint")}</p>
-        <form className="admin-search" onSubmit={onSearch}>
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t("admin.searchPlaceholder")}
-            aria-label={t("admin.searchPlaceholder")}
-          />
-          <button type="submit" className="button primary">
-            {t("admin.search")}
-          </button>
-        </form>
-        {roleError ? <p className="error">{roleError}</p> : null}
-        <ul className="admin-user-list">
-          {accounts.map((account) => (
-            <li key={account.id}>
-              <div className="admin-user-main">
-                <strong>{account.name}</strong>
-                <span className="muted small">{account.email}</span>
-              </div>
-              <div className="admin-user-actions admin-role-buttons">
-                {account.isAdmin ? (
-                  <span className="badge admin-badge">{t("account.roleAdmin")}</span>
-                ) : null}
-                {account.isTeacher ? (
-                  <span className="badge teacher-badge">{t("account.roleTeacher")}</span>
-                ) : null}
-                {!account.isAdmin && !account.isTeacher ? (
-                  <span className="badge">{t("account.roleUser")}</span>
-                ) : null}
-                {account.isAdmin && account.email === data.you.email ? (
-                  <span className="muted small">{t("admin.youAreAdmin")}</span>
-                ) : (
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>{t("admin.manageTitle")}</h2>
+          <p className="muted small">{t("admin.manageHint")}</p>
+          <form className="admin-search" onSubmit={onSearch}>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("admin.searchPlaceholder")}
+              aria-label={t("admin.searchPlaceholder")}
+            />
+            <button type="submit" className="button primary">
+              {t("admin.search")}
+            </button>
+          </form>
+          {roleErrorNotice}
+          <ul className="admin-user-list">
+            {accounts.map((account) => {
+              let adminBadge: ReactNode = null;
+              if (account.isAdmin === true) {
+                adminBadge = <span className="badge admin-badge">{t("account.roleAdmin")}</span>;
+              }
+              let teacherBadge: ReactNode = null;
+              if (account.isTeacher === true) {
+                teacherBadge = <span className="badge teacher-badge">{t("account.roleTeacher")}</span>;
+              }
+              let userBadge: ReactNode = null;
+              if (account.isAdmin === false && account.isTeacher === false) {
+                userBadge = <span className="badge">{t("account.roleUser")}</span>;
+              }
+
+              let adminActionControl: ReactNode = null;
+              if (account.isAdmin === true && account.email === data.you.email) {
+                adminActionControl = <span className="muted small">{t("admin.youAreAdmin")}</span>;
+              } else {
+                let adminButtonLabel = t("admin.makeAdmin");
+                if (account.isAdmin === true) {
+                  adminButtonLabel = t("admin.removeAdmin");
+                }
+                adminActionControl = (
                   <button
                     type="button"
                     className="button"
                     disabled={busyId === account.id}
-                    onClick={() => void patchRoles(account, { admin: !account.isAdmin })}
+                    onClick={() => void patchRoles(account, { admin: account.isAdmin === false })}
                   >
-                    {account.isAdmin ? t("admin.removeAdmin") : t("admin.makeAdmin")}
+                    {adminButtonLabel}
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busyId === account.id}
-                  onClick={() => void patchRoles(account, { teacher: !account.isTeacher })}
-                >
-                  {account.isTeacher ? t("admin.removeTeacher") : t("admin.makeTeacher")}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {accounts.length === 0 ? <p className="muted small">{t("admin.noUsers")}</p> : null}
+                );
+              }
+
+              let teacherButtonLabel = t("admin.makeTeacher");
+              if (account.isTeacher === true) {
+                teacherButtonLabel = t("admin.removeTeacher");
+              }
+
+              return (
+                <li key={account.id}>
+                  <div className="admin-user-main">
+                    <strong>{account.name}</strong>
+                    <span className="muted small">{account.email}</span>
+                  </div>
+                  <div className="admin-user-actions admin-role-buttons">
+                    {adminBadge}
+                    {teacherBadge}
+                    {userBadge}
+                    {adminActionControl}
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busyId === account.id}
+                      onClick={() => void patchRoles(account, { teacher: account.isTeacher === false })}
+                    >
+                      {teacherButtonLabel}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {noUsersNotice}
+        </div>
+
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>{t("admin.adminsTitle")}</h2>
+          <ul className="admin-list">
+            {data.admins.map((admin) => (
+              <li key={admin.email}>
+                <strong>{admin.name}</strong>
+                <span className="muted small">{admin.email}</span>
+              </li>
+            ))}
+          </ul>
+          {pendingAdminsSection}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="eyebrow">{t("admin.eyebrow")}</div>
+      <h1>{t("admin.title")}</h1>
+      <p className="muted">{t("admin.hint")}</p>
+
+      <div className="view-toggle admin-tabs" role="tablist" aria-label={t("admin.tabsLabel")}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "team"}
+          className={teamTabClass}
+          onClick={() => selectTab("team")}
+        >
+          {t("admin.tabTeam")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "analytics"}
+          className={analyticsTabClass}
+          onClick={() => selectTab("analytics")}
+        >
+          {t("admin.tabAnalytics")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "teachers"}
+          className={teachersTabClass}
+          onClick={() => selectTab("teachers")}
+        >
+          {t("admin.tabTeachers")}
+        </button>
       </div>
 
-      <div className="card" style={{ marginTop: 18 }}>
-        <h2>{t("admin.adminsTitle")}</h2>
-        <ul className="admin-list">
-          {data.admins.map((admin) => (
-            <li key={admin.email}>
-              <strong>{admin.name}</strong>
-              <span className="muted small">{admin.email}</span>
-            </li>
-          ))}
-        </ul>
-        {data.pendingAdmins.length > 0 ? (
-          <>
-            <h3 className="admin-subtitle">{t("admin.pendingTitle")}</h3>
-            <p className="muted small">{t("admin.pendingHint")}</p>
-            <ul className="admin-list admin-pending-list">
-              {data.pendingAdmins.map((row) => (
-                <li key={row.email}>
-                  <div>
-                    <strong>{row.email}</strong>
-                    <span className="muted small">{t("admin.pendingBadge")}</span>
-                  </div>
-                  <button type="button" className="button" onClick={() => revokePending(row.email)}>
-                    {t("admin.revokePending")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </div>
-      </>
-      )}
+      {tabPanel}
 
       <p className="muted small" style={{ marginTop: 16 }}>
         {t("admin.signedInAs", { email: data.you.email })}

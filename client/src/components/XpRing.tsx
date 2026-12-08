@@ -14,6 +14,11 @@ export default function XpRing({ value, goal, size = 84, label }: Props) {
   const offset = c * (1 - pct / 100);
   const mid = size / 2;
 
+  let displayLabel = `/${goal} XP`;
+  if (label !== undefined) {
+    displayLabel = label;
+  }
+
   return (
     <div className="xp-ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
@@ -33,7 +38,7 @@ export default function XpRing({ value, goal, size = 84, label }: Props) {
       </svg>
       <div className="xp-ring__text">
         <b>{value}</b>
-        <span>{label ?? `/${goal} XP`}</span>
+        <span>{displayLabel}</span>
       </div>
     </div>
   );

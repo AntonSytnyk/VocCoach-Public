@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
 
-/** Floating chevron when the page has more content below the fold. */
 export default function ScrollDownHint() {
   const { t } = useT();
   const [visible, setVisible] = useState(false);
@@ -23,7 +22,9 @@ export default function ScrollDownHint() {
     };
   }, []);
 
-  if (!visible) return null;
+  if (visible === false) {
+    return null;
+  }
 
   return (
     <button

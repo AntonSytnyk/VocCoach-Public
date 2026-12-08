@@ -12,7 +12,12 @@ export default function MobileDock() {
           key={item.id}
           to={item.to}
           end={item.end}
-          className={({ isActive }) => `mobile-dock__item${isActive ? " is-active" : ""}`}
+          className={({ isActive }) => {
+            if (isActive === true) {
+              return "mobile-dock__item is-active";
+            }
+            return "mobile-dock__item";
+          }}
         >
           <NavIcon kind={item.kind} />
           <span>{t(item.labelKey)}</span>

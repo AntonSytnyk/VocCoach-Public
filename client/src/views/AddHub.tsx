@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import AddDecksTab from "../components/add/AddDecksTab";
 import AddTextTab from "../components/add/AddTextTab";
@@ -43,7 +43,9 @@ function SegmentIcon({ id }: { id: SegmentId }) {
 }
 
 function parseTab(raw: string | null): SegmentId {
-  if (raw === "text" || raw === "decks") return raw;
+  if (raw === "text" || raw === "decks") {
+    return raw;
+  }
   return "word";
 }
 
@@ -64,7 +66,20 @@ export default function AddHub() {
 
   function selectTab(id: SegmentId) {
     setTab(id);
-    setParams(id === "word" ? {} : { tab: id }, { replace: true });
+    if (id === "word") {
+      setParams({}, { replace: true });
+    } else {
+      setParams({ tab: id }, { replace: true });
+    }
+  }
+
+  let tabContent: ReactNode = null;
+  if (tab === "word") {
+    tabContent = <AddWordTab />;
+  } else if (tab === "text") {
+    tabContent = <AddTextTab />;
+  } else if (tab === "decks") {
+    tabContent = <AddDecksTab />;
   }
 
   return (
@@ -73,23 +88,27 @@ export default function AddHub() {
         <h1>{t("add.title")}</h1>
       </div>
       <div className="seg" role="tablist" aria-label={t("add.title")}>
-        {segments.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? "on" : undefined}
-            onClick={() => selectTab(item.id)}
-          >
-            <SegmentIcon id={item.id} />
-            {item.label}
-          </button>
-        ))}
+        {segments.map((item) => {
+          let buttonClassName: string | undefined = undefined;
+          if (tab === item.id) {
+            buttonClassName = "on";
+          }
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className={buttonClassName}
+              onClick={() => selectTab(item.id)}
+            >
+              <SegmentIcon id={item.id} />
+              {item.label}
+            </button>
+          );
+        })}
       </div>
-      {tab === "word" ? <AddWordTab /> : null}
-      {tab === "text" ? <AddTextTab /> : null}
-      {tab === "decks" ? <AddDecksTab /> : null}
+      {tabContent}
     </div>
   );
 }
